@@ -46,8 +46,8 @@ type SR = { start: () => void; stop: () => void; lang: string; interimResults: b
 
 function RoleplayPage() {
   const { state, update } = useAppState();
-  const [sc, setSc] = useState(SCENARIOS[1]);
-  const [pe, setPe] = useState(PERSONAS[1]);
+  const [sc, setSc] = useState(SCENARIOS[1]!);
+  const [pe, setPe] = useState(PERSONAS[1]!);
   const [msgs, setMsgs] = useState<ChatMsg[]>([]);
   const [started, setStarted] = useState(false);
   const [busy, setBusy] = useState(false);
