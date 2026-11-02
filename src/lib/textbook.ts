@@ -95,10 +95,10 @@ export const errata: { chapter: number; wrong: string; right: string }[] = [
   { chapter: 26, wrong: "国庆通知「4个示例」", right: "实际只有 3 个，且中英文日期需核对" },
 ];
 
-export const roadmap15 = [
-  "产品深析", "市场定位", "客户画像", "渠道开发", "首次触达", "需求挖掘", "方案报价", "谈判成交",
-  "合同签订", "生产跟单", "验货包装", "订舱报关", "单证交付", "收款放单", "售后复购",
-];
+export const roadmap15: string[] = (getChapter(1)?.body ?? "")
+  .split("\n")
+  .map((l) => l.match(/^### 第\d+步[：:]\s*(.+)/)?.[1]?.trim())
+  .filter((x): x is string => !!x);
 
 export const controlLines = [
   { name: "价值线", desc: "产品价值→方案→报价是否被客户认可" },
