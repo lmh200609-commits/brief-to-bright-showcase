@@ -114,7 +114,7 @@ function QuizPage() {
           </div>
         ))}
         {allDone && (
-          <div className="rounded-lg bg-hero container-stripes p-6 text-center text-navy-foreground">
+          <div className="rounded-lg bg-hero p-6 text-center text-navy-foreground">
             <div className="font-display text-4xl font-bold">{Math.round((correct / qs!.length) * 100)} 分</div>
             <div className="mt-1 text-sm opacity-80">答对 {correct}/{qs!.length}</div>
             <div className="mt-4 flex justify-center gap-2">

@@ -28,7 +28,7 @@ function Certs() {
         {CERTS.map((c, i) => {
           const ok = c.check(state, total);
           return (
-            <div key={c.id} className={`relative overflow-hidden rounded-lg border p-6 shadow-card ${ok ? "bg-hero container-stripes text-navy-foreground" : "bg-card"}`}>
+            <div key={c.id} className={`relative overflow-hidden rounded-lg border p-6 shadow-card ${ok ? "bg-hero text-navy-foreground" : "bg-card"}`}>
               <div className="font-mono text-xs opacity-60">CERT · {String(i + 1).padStart(2, "0")}</div>
               <div className={`mt-4 grid h-16 w-16 place-items-center rounded-full ${ok ? "bg-primary text-primary-foreground" : "bg-muted text-muted-foreground"}`}>
                 {ok ? <Award className="h-8 w-8" /> : <Lock className="h-6 w-6" />}

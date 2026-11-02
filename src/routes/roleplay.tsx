@@ -187,7 +187,7 @@ function RoleplayPage() {
               ))}
             </div>
           </section>
-          <div className="rounded-lg bg-hero container-stripes p-6 text-navy-foreground">
+          <div className="rounded-lg bg-hero p-6 text-navy-foreground">
             <div className="text-xs opacity-70">情景</div>
             <div className="mt-1">{sc.en}.</div>
             <Button className="mt-4" onClick={start}>

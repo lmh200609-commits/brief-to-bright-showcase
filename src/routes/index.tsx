@@ -39,7 +39,7 @@ function Dashboard() {
   return (
     <div>
       <ProfileDialog open={open} onOpenChange={setOpen} />
-      <section className="bg-hero container-stripes px-6 py-10 text-navy-foreground md:px-10">
+      <section className="bg-hero px-6 py-10 text-navy-foreground md:px-10">
         <div className="flex flex-wrap items-start justify-between gap-6">
           <div className="max-w-2xl">
             <div className="text-xs font-semibold tracking-[0.25em] text-primary">FROM 0 TO 1 · EXPORT TRADE</div>
