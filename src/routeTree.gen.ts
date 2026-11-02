@@ -10,11 +10,43 @@
 
 import { Route as rootRouteImport } from './routes/__root'
 import { Route as IndexRouteImport } from './routes/index'
+import { Route as CertsRouteImport } from './routes/certs'
+import { Route as QuizRouteImport } from './routes/quiz'
+import { Route as RoleplayRouteImport } from './routes/roleplay'
+import { Route as ToolkitRouteImport } from './routes/toolkit'
+import { Route as TutorRouteImport } from './routes/tutor'
 import { Route as ApiAiRouteImport } from './routes/api/ai'
+import { Route as LearnIndexRouteImport } from './routes/learn.index'
+import { Route as LearnIdRouteImport } from './routes/learn.$id'
 
 const IndexRoute = IndexRouteImport.update({
   id: '/',
   path: '/',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const CertsRoute = CertsRouteImport.update({
+  id: '/certs',
+  path: '/certs',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const QuizRoute = QuizRouteImport.update({
+  id: '/quiz',
+  path: '/quiz',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const RoleplayRoute = RoleplayRouteImport.update({
+  id: '/roleplay',
+  path: '/roleplay',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ToolkitRoute = ToolkitRouteImport.update({
+  id: '/toolkit',
+  path: '/toolkit',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const TutorRoute = TutorRouteImport.update({
+  id: '/tutor',
+  path: '/tutor',
   getParentRoute: () => rootRouteImport,
 } as any)
 const ApiAiRoute = ApiAiRouteImport.update({
@@ -22,31 +54,97 @@ const ApiAiRoute = ApiAiRouteImport.update({
   path: '/api/ai',
   getParentRoute: () => rootRouteImport,
 } as any)
+const LearnIndexRoute = LearnIndexRouteImport.update({
+  id: '/learn/',
+  path: '/learn/',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const LearnIdRoute = LearnIdRouteImport.update({
+  id: '/learn/$id',
+  path: '/learn/$id',
+  getParentRoute: () => rootRouteImport,
+} as any)
 
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
+  '/certs': typeof CertsRoute
+  '/quiz': typeof QuizRoute
+  '/roleplay': typeof RoleplayRoute
+  '/toolkit': typeof ToolkitRoute
+  '/tutor': typeof TutorRoute
   '/api/ai': typeof ApiAiRoute
+  '/learn/$id': typeof LearnIdRoute
+  '/learn/': typeof LearnIndexRoute
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
+  '/certs': typeof CertsRoute
+  '/quiz': typeof QuizRoute
+  '/roleplay': typeof RoleplayRoute
+  '/toolkit': typeof ToolkitRoute
+  '/tutor': typeof TutorRoute
   '/api/ai': typeof ApiAiRoute
+  '/learn/$id': typeof LearnIdRoute
+  '/learn': typeof LearnIndexRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
   '/': typeof IndexRoute
+  '/certs': typeof CertsRoute
+  '/quiz': typeof QuizRoute
+  '/roleplay': typeof RoleplayRoute
+  '/toolkit': typeof ToolkitRoute
+  '/tutor': typeof TutorRoute
   '/api/ai': typeof ApiAiRoute
+  '/learn/$id': typeof LearnIdRoute
+  '/learn/': typeof LearnIndexRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
-  fullPaths: '/' | '/api/ai'
+  fullPaths:
+    | '/'
+    | '/certs'
+    | '/quiz'
+    | '/roleplay'
+    | '/toolkit'
+    | '/tutor'
+    | '/api/ai'
+    | '/learn/$id'
+    | '/learn/'
   fileRoutesByTo: FileRoutesByTo
-  to: '/' | '/api/ai'
-  id: '__root__' | '/' | '/api/ai'
+  to:
+    | '/'
+    | '/certs'
+    | '/quiz'
+    | '/roleplay'
+    | '/toolkit'
+    | '/tutor'
+    | '/api/ai'
+    | '/learn/$id'
+    | '/learn'
+  id:
+    | '__root__'
+    | '/'
+    | '/certs'
+    | '/quiz'
+    | '/roleplay'
+    | '/toolkit'
+    | '/tutor'
+    | '/api/ai'
+    | '/learn/$id'
+    | '/learn/'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
   IndexRoute: typeof IndexRoute
+  CertsRoute: typeof CertsRoute
+  QuizRoute: typeof QuizRoute
+  RoleplayRoute: typeof RoleplayRoute
+  ToolkitRoute: typeof ToolkitRoute
+  TutorRoute: typeof TutorRoute
   ApiAiRoute: typeof ApiAiRoute
+  LearnIdRoute: typeof LearnIdRoute
+  LearnIndexRoute: typeof LearnIndexRoute
 }
 
 declare module '@tanstack/react-router' {
@@ -58,6 +156,41 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof IndexRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/certs': {
+      id: '/certs'
+      path: '/certs'
+      fullPath: '/certs'
+      preLoaderRoute: typeof CertsRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/quiz': {
+      id: '/quiz'
+      path: '/quiz'
+      fullPath: '/quiz'
+      preLoaderRoute: typeof QuizRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/roleplay': {
+      id: '/roleplay'
+      path: '/roleplay'
+      fullPath: '/roleplay'
+      preLoaderRoute: typeof RoleplayRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/toolkit': {
+      id: '/toolkit'
+      path: '/toolkit'
+      fullPath: '/toolkit'
+      preLoaderRoute: typeof ToolkitRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/tutor': {
+      id: '/tutor'
+      path: '/tutor'
+      fullPath: '/tutor'
+      preLoaderRoute: typeof TutorRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/api/ai': {
       id: '/api/ai'
       path: '/api/ai'
@@ -65,12 +198,33 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiAiRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/learn/': {
+      id: '/learn/'
+      path: '/learn'
+      fullPath: '/learn/'
+      preLoaderRoute: typeof LearnIndexRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/learn/$id': {
+      id: '/learn/$id'
+      path: '/learn/$id'
+      fullPath: '/learn/$id'
+      preLoaderRoute: typeof LearnIdRouteImport
+      parentRoute: typeof rootRouteImport
+    }
   }
 }
 
 const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
+  CertsRoute: CertsRoute,
+  QuizRoute: QuizRoute,
+  RoleplayRoute: RoleplayRoute,
+  ToolkitRoute: ToolkitRoute,
+  TutorRoute: TutorRoute,
   ApiAiRoute: ApiAiRoute,
+  LearnIdRoute: LearnIdRoute,
+  LearnIndexRoute: LearnIndexRoute,
 }
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)
