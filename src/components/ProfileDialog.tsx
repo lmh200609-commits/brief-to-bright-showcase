@@ -10,7 +10,7 @@ const STAGES = ["零基础", "已入职<3个月", "已在跟单", "独立开发�
 
 export function ProfileDialog({ open, onOpenChange }: { open: boolean; onOpenChange: (o: boolean) => void }) {
   const { state, update } = useAppState();
-  const [p, setP] = useState<Profile>({ product: "", market: "", english: ENGLISH[1], stage: STAGES[0] });
+  const [p, setP] = useState<Profile>({ product: "", market: "", english: ENGLISH[1]!, stage: STAGES[0]! });
   useEffect(() => {
     if (state.profile) setP(state.profile);
   }, [state.profile]);

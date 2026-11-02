@@ -13,14 +13,14 @@ type Body = {
   title?: string;
   scenario?: string;
   persona?: string;
-  profile?: Record<string, string>;
+  profile?: { product?: string; market?: string; english?: string; stage?: string };
   count?: number;
 };
 
 const COMPLIANCE =
   "凡涉及合同条款、报关、税务、外汇、信用证等合规问题，在回答末尾加一句：「⚠️ 以上涉及合规事项，实际操作须经专业人员复核。」";
 
-function profileText(p?: Record<string, string>) {
+function profileText(p?: Body["profile"]) {
   if (!p) return "";
   return `学员画像：产品=${p.product || "未填"}；目标市场=${p.market || "未填"}；英语水平=${p.english || "未填"}；当前阶段=${p.stage || "未填"}。请结合画像举例。`;
 }
@@ -68,7 +68,7 @@ function msgsFor(b: Body): ModelMessage[] {
 }
 
 export async function handleAi(request: Request): Promise<Response> {
-  const apiKey = process.env.LOVABLE_API_KEY;
+  const apiKey = process.env["LOVABLE_API_KEY"];
   if (!apiKey) return Response.json({ error: "AI 服务未配置" }, { status: 500 });
   let b: Body;
   try {

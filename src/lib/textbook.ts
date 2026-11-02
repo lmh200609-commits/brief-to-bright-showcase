@@ -26,12 +26,12 @@ let intro = "";
       flush();
       cur = null;
       part += 1;
-      PART_TITLES.push({ id: part, title: pm[2].trim(), chapters: [] });
+      PART_TITLES.push({ id: part, title: pm[2]!.trim(), chapters: [] });
       continue;
     }
     if (cm) {
       flush();
-      cur = { id: Number(cm[1]), title: cm[2].trim(), part, body: "" };
+      cur = { id: Number(cm[1]!), title: cm[2]!.trim(), part, body: "" };
       continue;
     }
     if (/^## (结语|附录)/.test(line)) {
@@ -56,9 +56,9 @@ export const checklist: CheckGroup[] = (() => {
   const groups: CheckGroup[] = [];
   for (const line of body.split("\n")) {
     const h = line.match(/^###\s+(.+)/);
-    if (h) groups.push({ title: h[1], items: [] });
+    if (h) groups.push({ title: h[1]!, items: [] });
     const it = line.match(/^- \[ \]\s*(.+?)[；;。]?$/);
-    if (it && groups.length) groups[groups.length - 1].items.push(it[1]);
+    if (it && groups.length) groups[groups.length - 1]!.items.push(it[1]!);
   }
   return groups;
 })();
@@ -69,9 +69,9 @@ export const milestones: Milestone[] = (() => {
   const ms: Milestone[] = [];
   for (const line of body.split("\n")) {
     const h = line.match(/^###\s+(.+)/);
-    if (h) ms.push({ title: h[1], tasks: [] });
+    if (h) ms.push({ title: h[1]!, tasks: [] });
     const t = line.match(/^- (.+?)[；;。]?$/);
-    if (t && ms.length) ms[ms.length - 1].tasks.push(t[1]);
+    if (t && ms.length) ms[ms.length - 1]!.tasks.push(t[1]!);
   }
   return ms.slice(0, 6);
 })();
@@ -84,7 +84,7 @@ export const templates: Template[] = (() => {
     .slice(1)
     .map((s) => {
       const [first, ...rest] = s.split("\n");
-      return { title: first.trim(), body: rest.join("\n").trim() };
+      return { title: (first ?? "").trim(), body: rest.join("\n").trim() };
     });
 })();
 

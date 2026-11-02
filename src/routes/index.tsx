@@ -34,7 +34,7 @@ function Dashboard() {
   const certs = CERTS.filter((c) => c.check(state)).length;
   const scores = Object.entries(state.quizScores);
   const weak = scores.filter(([, v]) => v < 70).map(([k]) => getChapter(Number(k))).filter(Boolean);
-  const nextCh = chapters.find((c) => !state.readChapters.includes(c.id)) ?? chapters[0];
+  const nextCh = chapters.find((c) => !state.readChapters.includes(c.id)) ?? chapters[0]!;
 
   return (
     <div>
