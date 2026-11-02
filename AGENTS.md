@@ -8,3 +8,7 @@
 > Commits you push to the connected branch sync back to Lovable and show up in
 > the editor, so keep the branch in a working state.
 <!-- LOVABLE:END -->
+# AGENTS
+- Textbook lives in src/content/textbook.md and is parsed at build time by src/lib/textbook.ts (chapters split on "## 第N章"); keep content edits in the markdown.
+- All AI calls go through the single server route /api/ai (src/lib/ai/ai.server.ts) with a `mode` switch; keeps prompts and keys server-side.
+- Learner progress is stored in localStorage (src/lib/store.ts) — demo MVP, no login.
