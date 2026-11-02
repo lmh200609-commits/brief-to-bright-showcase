@@ -124,7 +124,7 @@ function RoleplayPage() {
     let finalText = "";
     r.onresult = (e) => {
       let t = "";
-      for (let i = 0; i < e.results.length; i++) t += e.results[i][0].transcript;
+      for (let i = 0; i < e.results.length; i++) t += e.results[i]?.[0]?.transcript ?? "";
       finalText = t;
       setInput(t);
     };
