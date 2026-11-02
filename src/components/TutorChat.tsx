@@ -14,8 +14,12 @@ export function TutorChat({ title, context, starters }: { title?: string; contex
   const [err, setErr] = useState("");
   const ctrl = useRef<AbortController | null>(null);
   const end = useRef<HTMLDivElement>(null);
-  useEffect(() => end.current?.scrollIntoView({ block: "end" }), [msgs]);
-  useEffect(() => setMsgs([]), [title]);
+  useEffect(() => {
+    end.current?.scrollIntoView({ block: "end" });
+  }, [msgs]);
+  useEffect(() => {
+    setMsgs([]);
+  }, [title]);
 
   async function send(text: string) {
     if (!text.trim() || busy) return;

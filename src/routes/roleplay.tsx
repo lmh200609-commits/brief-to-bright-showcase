@@ -60,7 +60,9 @@ function RoleplayPage() {
   const [srOk, setSrOk] = useState(true);
   const rec = useRef<SR | null>(null);
   const end = useRef<HTMLDivElement>(null);
-  useEffect(() => end.current?.scrollIntoView({ block: "end" }), [msgs, evalRes]);
+  useEffect(() => {
+    end.current?.scrollIntoView({ block: "end" });
+  }, [msgs, evalRes]);
   useEffect(() => {
     const w = window as unknown as { SpeechRecognition?: new () => SR; webkitSpeechRecognition?: new () => SR };
     setSrOk(!!(w.SpeechRecognition || w.webkitSpeechRecognition));
