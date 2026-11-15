@@ -14,4 +14,8 @@ describe("App routing", () => {
 
     expect(matches.at(-1)?.routeId).not.toBe(rootRouteId);
   });
+  it("connects the three tools and the certification assessment pages", () => {
+    const router = createRouter({ routeTree, context: { queryClient: new QueryClient() } });
+    for (const path of ["/quote-check", "/document-check", "/english-coach", "/certs", "/quiz", "/roleplay"]) expect(router.matchRoutes(path).at(-1)?.routeId).toBe(path);
+  });
 });

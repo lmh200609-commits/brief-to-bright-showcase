@@ -17,6 +17,13 @@ describe("assistant actions", () => {
   it("ignores unknown pages", () => {
     expect(navTargetFor({ type: "navigate", path: "/admin" })).toBeNull();
   });
+  it("opens all three practical tools", () => {
+    for (const path of ["/quote-check", "/document-check", "/english-coach"]) expect(navTargetFor({ type: "navigate", path })).toEqual({ to: path });
+  });
+  it("opens the selected certification and rejects unknown ones", () => {
+    expect(navTargetFor({ type: "openCertification", cert: "nego" })).toEqual({ to: "/certs", search: { cert: "nego" } });
+    expect(navTargetFor({ type: "openCertification", cert: "unknown" })).toBeNull();
+  });
   it("maps checklist group/item to key", () => {
     expect(checklistKey([{ title: "D", items: ["a", "b"] }], 1, 2)).toBe("D|b");
     expect(checklistKey([{ title: "D", items: ["a"] }], 1, 3)).toBeNull();
