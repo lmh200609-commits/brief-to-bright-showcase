@@ -1,5 +1,6 @@
 import { Link, useRouterState } from "@tanstack/react-router";
 import type { ReactNode } from "react";
+import { VoiceAssistant } from "@/components/VoiceAssistant";
 import { Anchor, BookOpen, ClipboardCheck, GraduationCap, LayoutDashboard, Mic, MessagesSquare, Award } from "lucide-react";
 
 const NAV = [
@@ -59,6 +60,7 @@ export function AppShell({ children }: { children: ReactNode }) {
         </header>
         <main className="flex-1">{children}</main>
       </div>
+      <VoiceAssistant />
     </div>
   );
 }
