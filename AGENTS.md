@@ -18,3 +18,5 @@
 - AI request/output contracts live in src/lib/ai/schemas.ts and use strict structured output; the server validates generated questions and calculates rubric totals rather than trusting model arithmetic.
 - The three dedicated trade-tool routes share src/components/TradeTool.tsx; drafts and source-stamped reports persist across navigation and cannot be transferred as current results after edits.
 - Floating assistant placement uses src/hooks/use-floating-panel.ts with separate expanded/collapsed positions and viewport clamping; pointer and keyboard movement stay independent of voice and AI behavior.
+- Voice session lifecycle lives in src/lib/voice/session.ts independently of panel visibility; silence resumes listening, final transcripts execute once, and disabling continuous mode cancels pending listening.
+- The quiz page publishes its live phase and answer-free questions through src/lib/quiz-session.ts; assistant navigation preserves an existing or loading quiz unless a fresh set is explicitly requested.
