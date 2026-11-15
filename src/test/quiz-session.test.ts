@@ -6,6 +6,9 @@ describe("voice quiz continuity", () => {
   it("preserves chapter 34 when the learner starts the first question", () => {
     expect(preserveCurrentQuiz(session, 34, "现在我要开始做第一题")).toBe(true);
   });
+  it("does not interpret an instruction not to regenerate as a new-set request", () => {
+    expect(preserveCurrentQuiz(session, 34, "开始第一题，不要重新出题")).toBe(true);
+  });
   it("preserves an in-progress generation when the learner asks where the questions are", () => {
     expect(preserveCurrentQuiz({ ...session, phase: "loading" }, 34, "他没有生成五道题")).toBe(true);
   });

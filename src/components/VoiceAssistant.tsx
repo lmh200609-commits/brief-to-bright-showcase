@@ -169,7 +169,7 @@ export function VoiceAssistant() {
         <div ref={end} />
       </div>
       <label className="flex shrink-0 items-center gap-2 border-t px-3 py-1.5 text-xs text-muted-foreground">
-        <input type="checkbox" checked={handsFree} disabled={!srOk} onChange={(e) => session.current?.setContinuous(e.target.checked)} />
+        <input type="checkbox" aria-label="连续对话" checked={handsFree} disabled={!srOk} onChange={(e) => session.current?.setContinuous(e.target.checked)} />
         连续对话
         <span role="status" className="ml-auto">{busy ? "思考中" : voiceState.speaking ? "回答中" : listening ? "聆听中" : quiz?.phase === "loading" ? "出题中" : handsFree ? "等待说话" : ""}</span>
       </label>

@@ -26,7 +26,8 @@ export function useQuizSession() {
 
 export function preserveCurrentQuiz(session: QuizSession | null, chapter: number, request: string) {
   if (!session || session.chapter !== chapter || (session.phase !== "loading" && session.phase !== "ready")) return false;
-  return !/(重新|再|再次|重来|换|新).{0,8}(出题|生成|一套|一组|测验|题目|考一|开始)|重新来|重做测验/i.test(request);
+  const affirmative = request.replace(/(?:不要|不用|别|无需|不需要|不想|不必|不能)\s*(?:重新|再次|再|重来|换|新).{0,8}(?:出题|生成|一套|一组|测验|题目|考一|开始)/g, "");
+  return !/(重新|再|再次|重来|换|新).{0,8}(出题|生成|一套|一组|测验|题目|考一|开始)|重新来|重做测验/i.test(affirmative);
 }
 
 export function quizSessionContext(session: QuizSession | null) {
