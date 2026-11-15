@@ -11,6 +11,7 @@ import { chapters, getChapter } from "@/lib/textbook";
 import { useAppState } from "@/lib/store";
 import { getCert, certIdSchema, chapterPractice } from "@/lib/training";
 import { quizResultSchema, validQuestions, quizScore, type Question, type QuizAnswer } from "@/lib/assessment";
+import { publishQuizSession } from "@/lib/quiz-session";
 
 export const Route = createFileRoute("/quiz")({
   validateSearch: z.object({ ch: z.number().int().min(1).max(41).optional(), go: z.number().optional(), cert: certIdSchema.optional() }),
@@ -35,6 +36,10 @@ function QuizPage() {
   const autoKey = useRef<number | undefined>(undefined);
   const requestLock = useRef(false);
   const scope = useRef(0);
+  useEffect(() => {
+    publishQuizSession({ chapter: sel, title: cert?.name ?? getChapter(sel)?.title ?? "", phase: loading ? "loading" : qs ? "ready" : error ? "error" : "idle", questions: (qs ?? []).map(({ type, question, options }) => ({ type, question, options })), answered: Object.keys(answers).map(Number), error });
+  }, [sel, qs, answers, loading, error, certId]);
+  useEffect(() => () => { publishQuizSession(null); }, []);
   useEffect(() => { scope.current += 1; setSel(ch ?? cert?.chapters[0] ?? 1); setQs(null); setAnswers({}); setSubmitted(false); }, [ch, certId]);
   const gen = useCallback(async () => {
     if (requestLock.current) return;
