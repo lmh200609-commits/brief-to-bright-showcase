@@ -36,11 +36,17 @@ function QuizPage() {
   const autoKey = useRef<number | undefined>(undefined);
   const requestLock = useRef(false);
   const scope = useRef(0);
+  const selectedScope = useRef(`${ch ?? cert?.chapters[0] ?? 1}:${certId ?? "practice"}`);
   useEffect(() => {
     publishQuizSession({ chapter: sel, title: cert?.name ?? getChapter(sel)?.title ?? "", phase: loading ? "loading" : qs ? "ready" : error ? "error" : "idle", questions: (qs ?? []).map(({ type, question, options }) => ({ type, question, options })), answered: Object.keys(answers).map(Number), error });
   }, [sel, qs, answers, loading, error, certId]);
   useEffect(() => () => { publishQuizSession(null); }, []);
-  useEffect(() => { scope.current += 1; setSel(ch ?? cert?.chapters[0] ?? 1); setQs(null); setAnswers({}); setSubmitted(false); }, [ch, certId]);
+  useEffect(() => {
+    const next = `${ch ?? cert?.chapters[0] ?? 1}:${certId ?? "practice"}`;
+    if (selectedScope.current === next) return;
+    selectedScope.current = next;
+    scope.current += 1; setSel(ch ?? cert?.chapters[0] ?? 1); setQs(null); setAnswers({}); setSubmitted(false);
+  }, [ch, certId]);
   const gen = useCallback(async () => {
     if (requestLock.current) return;
     requestLock.current = true;
