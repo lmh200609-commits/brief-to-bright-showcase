@@ -13,12 +13,12 @@ export const PERSONAS = [
   { id: "careful", name: "谨慎多疑型", en: "cautious buyer worried about quality, certifications and supplier reliability" },
 ] as const;
 export const CERT_DEFINITIONS = [
-  { id: "flow", name: "流程通关", chapters: [1, 2], scenario: "inquiry", tool: "quote", task: "提交一笔订单从询盘到回款的15步推进计划，包含四条控制线、关键风险、负责人和下一步。" },
-  { id: "product", name: "产品素材官", chapters: [4], scenario: "fair", tool: "english", task: "提交产品一页纸：客户痛点、参数与价值、可核验的证据、交期/包装/售后边界，以及英文介绍。" },
-  { id: "dev", name: "客户开发手", chapters: [7, 29], scenario: "coldcall", tool: "english", task: "提交一封针对真实客户画像的英文开发信：真实观察、需求假设、价值证据、低压力行动请求及停止跟进条件。" },
-  { id: "nego", name: "谈判攻防", chapters: [22, 23], scenario: "price", tool: "quote", task: "提交英文报价邮件或PI及谈判方案：规格/数量/币种/贸易术语、付款交期、有效期、让步交换条件和下一步。" },
-  { id: "doc", name: "单证核对员", chapters: [34, 35, 36], scenario: "payment", tool: "documents", task: "提交商业发票、箱单与报关信息的核对报告：逐字段一致性、数量/金额/件重体积计算、差异依据及专业复核项。" },
-  { id: "full", name: "一单到底", chapters: [33, 41], scenario: "payment", tool: "quote", task: "提交一单到底的完整履约方案：报价合同、付款、生产验货、装运单证、放货、售后回款，附节点风险及责任人。" },
+  { id: "flow", name: "懂产品与客户", chapters: [3, 4, 14], scenario: "inquiry", tool: "english", task: "提交产品一页纸与 Buyer Guide：客户痛点、规格与价值、可核验的证据、交期/包装/售后边界，以及客户常见问题。" },
+  { id: "product", name: "会背调与提问", chapters: [8, 13, 15], scenario: "inquiry", tool: "english", task: "提交10份客户背调报告，分别包含信息来源、公司画像、采购需求、风险线索、分级依据与SPIN提问清单。不可编造来源。" },
+  { id: "dev", name: "会表达价值", chapters: [18, 19, 28], scenario: "fair", tool: "english", task: "提交FABE价值表达与英文Presentation脚本：特征、优势、客户收益、可核验的证据，以及会议推进问题。" },
+  { id: "nego", name: "会谈判", chapters: [21, 22, 23], scenario: "price", tool: "quote", task: "提交让步交换表与英文价格异议回应，包含报价边界、配置/数量/付款对齐、授权底线、交换条件及下一步。" },
+  { id: "doc", name: "会跟进与判断", chapters: [20, 24, 30], scenario: "payment", tool: "english", task: "提交阶段化客户跟进序列，涵盖需求确认、方案评估、决策推进、催款；注明触发条件、价值内容、下一步与停止跟进条件。" },
+  { id: "full", name: "会成交与交付", chapters: [33, 34, 35, 36, 37, 41], scenario: "payment", tool: "documents", task: "提交PI、全套单据核对报告与订单复盘：报价合同、付款、生产验货、装运单证、放货、售后回款，附差异依据、节点风险及责任人。" },
 ] as const;
 export type CertId = typeof CERT_DEFINITIONS[number]["id"];
 export const certIdSchema = z.enum(["flow", "product", "dev", "nego", "doc", "full"]);
@@ -33,11 +33,16 @@ export function certificationPassed(scores: { knowledge: number; roleplay: numbe
 }
 export const artifactResultSchema = z.object({
   score: z.number(), verdict: z.string(),
+  dimensions: z.object({ accuracy: z.number(), completeness: z.number(), professionalism: z.number(), language: z.number() }).strict(),
   criteria: z.array(z.object({ name: z.string(), score: z.number(), evidence: z.string() }).strict()),
   strengths: z.array(z.string()), improvements: z.array(z.string()), questions: z.array(z.string()),
 }).strict();
 export type ArtifactResult = z.infer<typeof artifactResultSchema>;
 export type ArtifactSubmission = { text: string; result: ArtifactResult; submittedAt: string };
+export const RUBRIC_WEIGHTS = { accuracy: 0.4, completeness: 0.3, professionalism: 0.2, language: 0.1 };
+export function rubricScore(d: ArtifactResult["dimensions"]) {
+  return Math.round(clampScore(d.accuracy) * 0.4 + clampScore(d.completeness) * 0.3 + clampScore(d.professionalism) * 0.2 + clampScore(d.language) * 0.1);
+}
 
 export function chapterPractice(id: number) {
   const cert = CERT_DEFINITIONS.find((c) => (c.chapters as readonly number[]).includes(id));
