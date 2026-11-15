@@ -64,7 +64,7 @@ function RoleplaySession({ certId }: { certId: CertId | undefined }) {
     const b = PERSONAS.find((x) => x.id === search.pe);
     if (a && !cert) setSc(a);
     if (b) setPe(b);
-    if (search.go) pendingStart.current = true;
+    if (search.go) { generation.current += 1; activeRequest.current?.abort(); setBusy(false); pendingStart.current = true; }
   }, [search.sc, search.pe, search.go]);
   useEffect(() => {
     if (pendingStart.current) {

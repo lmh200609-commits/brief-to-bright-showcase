@@ -99,7 +99,7 @@ function Dashboard() {
       <section className="mx-6 mb-7 border-y py-5 md:mx-10">
         <h2 className="mb-3 text-lg font-bold">实务工作台</h2>
         <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
-          {[{ to: "/quote-check", title: "报价与合同检查" }, { to: "/document-check", title: "单据交叉核对" }, { to: "/english-coach", title: "商务英语教练" }, { to: "/certs", title: "认证产出物" }].map((t) => <Button key={t.to} asChild variant="outline" className="justify-between"><Link to={t.to as "/quote-check" | "/document-check" | "/english-coach" | "/certs"}>{t.title}<ArrowRight /></Link></Button>)}
+          {([{ to: "/quote-check", title: "报价与合同检查" }, { to: "/document-check", title: "单据交叉核对" }, { to: "/english-coach", title: "商务英语教练" }, { to: "/certs", title: "认证产出物" }] as const).map((t) => <Button key={t.to} asChild variant="outline" className="justify-between"><Link to={t.to}>{t.title}<ArrowRight /></Link></Button>)}
         </div>
       </section>
 
@@ -137,13 +137,13 @@ function Dashboard() {
                   读第{nextCh.id}章 {nextCh.title} <ArrowRight className="h-4 w-4" />
                 </Link>
               </li>
-              {weak.slice(0, 2).map((c) => (
-                <li key={c!.id}>
-                  <Link to="/quiz" search={{ ch: c!.id }} className="flex items-center justify-between rounded border px-3 py-2">
-                    薄弱：第{c!.id}章 重新测验 <ArrowRight className="h-4 w-4" />
+              {weak.slice(0, 2).map((c) => c ? (
+                <li key={c.id}>
+                  <Link to="/quiz" search={{ ch: c.id }} className="flex items-center justify-between rounded border px-3 py-2">
+                    薄弱：第{c.id}章 重新测验 <ArrowRight className="h-4 w-4" />
                   </Link>
                 </li>
-              ))}
+              ) : null)}
               <li>
                 <Link to="/roleplay" className="flex items-center justify-between rounded border px-3 py-2">
                   练一次「价格异议」 <ArrowRight className="h-4 w-4" />

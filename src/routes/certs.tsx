@@ -31,10 +31,10 @@ function CertsPage() {
     <PageHeader kicker="CAPABILITY CERTIFICATION" title="能力认证"><span className="text-sm text-muted-foreground">已通过 {passed} / 6</span></PageHeader>
     <div className="space-y-7 p-4 pb-24 md:p-8 md:pb-24">
       <div className="flex flex-wrap items-center justify-between gap-3 border-b pb-4"><div className="flex flex-wrap gap-5 text-sm"><span>知识 <b className="text-primary">30%</b></span><span>场景 <b className="text-primary">40%</b></span><span>产出物 <b className="text-primary">30%</b></span></div><p className="text-xs text-muted-foreground">演示认证达标线：完成三项且综合 ≥ 80 分</p></div>
-      <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
+      <div className="grid grid-cols-2 gap-3 xl:grid-cols-3">
         {CERTS.map((c, i) => {
           const s = certScores(state, c.id); const ok = c.check(state); const chosen = active.id === c.id;
-          return <Button asChild key={c.id} variant="outline" className={`h-auto min-h-36 justify-start whitespace-normal p-4 text-left ${chosen ? "border-primary bg-accent/40" : "bg-card"}`}><Link to="/certs" search={{ cert: c.id }}><div className="w-full"><div className="flex items-center justify-between"><span className="font-mono text-xs text-muted-foreground">CERT {String(i + 1).padStart(2, "0")}</span>{ok ? <Award className="text-success" /> : <Lock className="text-muted-foreground" />}</div><h2 className="mt-3 text-lg font-bold">{c.name}</h2><div className="mt-2 flex justify-between text-xs text-muted-foreground"><span>{ok ? "已认证" : s.complete ? "待提升" : "未完成"}</span><span className="font-mono">{s.total} / 100</span></div><Progress value={s.total} className="mt-3 h-1" /></div></Link></Button>;
+          return <Button asChild key={c.id} variant="outline" className={`h-auto min-h-32 justify-start whitespace-normal p-3 text-left sm:min-h-36 sm:p-4 ${chosen ? "border-primary bg-accent/40" : "bg-card"}`}><Link to="/certs" search={{ cert: c.id }} hash="cert-assessment"><div className="w-full"><div className="flex items-center justify-between"><span className="font-mono text-xs text-muted-foreground">CERT {String(i + 1).padStart(2, "0")}</span>{ok ? <Award className="text-success" /> : <Lock className="text-muted-foreground" />}</div><h2 className="mt-3 text-sm font-bold sm:text-lg">{c.name}</h2><div className="mt-2 flex justify-between text-xs text-muted-foreground"><span>{ok ? "已认证" : s.complete ? "待提升" : "未完成"}</span><span className="font-mono">{s.total} / 100</span></div><Progress value={s.total} className="mt-3 h-1" /></div></Link></Button>;
         })}
       </div>
       <CertificationDetail key={active.id} id={active.id} />
@@ -60,7 +60,7 @@ function CertificationDetail({ id }: { id: CertId }) {
     } catch (e) { setError(e instanceof Error ? e.message : "评分失败，请重试"); }
     finally { setBusy(false); }
   }
-  return <section className="border-t pt-6">
+  return <section id="cert-assessment" className="scroll-mt-4 border-t pt-6">
     <div className="mb-5 flex flex-wrap items-center justify-between gap-4"><div><h2 className="text-xl font-bold">{cert.name}</h2><p className="mt-1 text-xs text-muted-foreground">冷面考官 · 最新一次认证考核成绩</p></div><div className="text-right"><span className="font-display text-3xl font-bold text-primary">{scores.total}</span><span className="ml-1 text-xs text-muted-foreground">综合分</span></div></div>
     <div className="grid gap-3 md:grid-cols-3">
       <div className="border-l-2 border-primary pl-4"><div className="flex items-center gap-2 text-sm font-semibold"><BookOpen className="h-4 w-4" />知识考核 · 30%</div><p className="mt-2 font-mono text-lg">{state.assessmentScores[id]?.knowledge ?? "—"}<span className="ml-1 text-xs text-muted-foreground">/ 100</span></p><Button variant="link" className="px-0" asChild><Link to="/quiz" search={{ cert: id }}>进入知识考核 <ArrowRight /></Link></Button></div>

@@ -3,7 +3,7 @@ export interface VoiceProvider {
   readonly supported: boolean;
   listen(onText: (text: string, final: boolean) => void, onEnd: () => void): void;
   stopListening(): void;
-  speak(text: string): void;
+  speak(text: string, onEnd?: () => void): void;
   stopSpeaking(): void;
 }
 
@@ -30,21 +30,22 @@ export function createBrowserVoice(lang = "zh-CN"): VoiceProvider {
         let t = "";
         let fin = false;
         for (let i = 0; i < e.results.length; i++) {
-          t += e.results[i]![0]!.transcript;
-          fin = e.results[i]!.isFinal;
+          t += e.results[i]?.[0]?.transcript ?? "";
+          fin = e.results[i]?.isFinal ?? false;
         }
         onText(t, fin);
       };
       rec.onend = () => { rec = null; onEnd(); };
-      rec.onerror = () => {};
-      rec.start();
+      rec.onerror = () => { rec = null; onEnd(); };
+      try { rec.start(); } catch { rec = null; onEnd(); }
     },
     stopListening() { rec?.stop(); },
-    speak(text) {
-      if (typeof speechSynthesis === "undefined") return;
+    speak(text, onEnd) {
+      if (typeof speechSynthesis === "undefined") { onEnd?.(); return; }
       speechSynthesis.cancel();
       const u = new SpeechSynthesisUtterance(text);
       u.lang = lang;
+      u.onend = () => onEnd?.();
       speechSynthesis.speak(u);
     },
     stopSpeaking() { if (typeof speechSynthesis !== "undefined") speechSynthesis.cancel(); },
