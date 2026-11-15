@@ -1,4 +1,6 @@
 import { useCallback, useEffect, useState } from "react";
+import { CERT_DEFINITIONS, certificationPassed, getCert, weightedScore, type ArtifactSubmission } from "./training";
+import type { ToolDraft, ToolKind } from "./trade-tools";
 
 export type Profile = { product: string; market: string; english: string; stage: string };
 export type AppState = {
@@ -8,6 +10,10 @@ export type AppState = {
   roleplayScores: Record<string, number>; // scenario -> best
   checklist: Record<string, boolean>;
   milestonesDone: Record<string, boolean>;
+  assessmentScores: Record<string, { knowledge?: number; roleplay?: number }>;
+  artifacts: Record<string, ArtifactSubmission>;
+  artifactDrafts: Record<string, string>;
+  toolDrafts: Partial<Record<ToolKind, ToolDraft>>;
 };
 
 const KEY = "ft-academy-v1";
@@ -18,6 +24,10 @@ const empty: AppState = {
   roleplayScores: {},
   checklist: {},
   milestonesDone: {},
+  assessmentScores: {},
+  artifacts: {},
+  artifactDrafts: {},
+  toolDrafts: {},
 };
 
 const listeners = new Set<(s: AppState) => void>();
@@ -30,7 +40,7 @@ function load(): AppState {
   } catch {
     memo = { ...empty };
   }
-  return memo!;
+  return memo ?? empty;
 }
 
 export function useAppState() {
@@ -54,11 +64,12 @@ export function useAppState() {
   return { state, update, ready };
 }
 
-export const CERTS = [
-  { id: "flow", name: "流程通关", desc: "第1–2章测验 ≥ 80 分", check: (s: AppState) => (s.quizScores[1] ?? 0) >= 80 || (s.quizScores[2] ?? 0) >= 80 },
-  { id: "product", name: "产品素材官", desc: "第4章测验 ≥ 80 分", check: (s: AppState) => (s.quizScores[4] ?? 0) >= 80 },
-  { id: "dev", name: "客户开发手", desc: "开发信/Cold Call 陪练 ≥ 75 分", check: (s: AppState) => Math.max(s.roleplayScores["coldcall"] ?? 0, s.roleplayScores["inquiry"] ?? 0) >= 75 },
-  { id: "nego", name: "谈判攻防", desc: "价格异议陪练 ≥ 75 分", check: (s: AppState) => (s.roleplayScores["price"] ?? 0) >= 75 },
-  { id: "doc", name: "单证核对员", desc: "第34–35章测验 ≥ 80 分", check: (s: AppState) => (s.quizScores[34] ?? 0) >= 80 || (s.quizScores[35] ?? 0) >= 80 },
-  { id: "full", name: "一单到底", desc: "总检查表完成 ≥ 80%", check: (s: AppState, total = 43) => Object.values(s.checklist).filter(Boolean).length >= Math.round(total * 0.8) },
-];
+export function certScores(state: AppState, id: string) {
+  const cert = getCert(id);
+  const scores = state.assessmentScores[id] ?? {};
+  const artifact = state.artifacts[id]?.result.score;
+  const knowledge = scores.knowledge ?? 0;
+  const roleplay = scores.roleplay ?? 0;
+  return { knowledge, roleplay, artifact: artifact ?? 0, complete: Boolean(cert) && scores.knowledge !== undefined && scores.roleplay !== undefined && artifact !== undefined, total: weightedScore(knowledge, roleplay, artifact ?? 0) };
+}
+export const CERTS = CERT_DEFINITIONS.map((c) => ({ ...c, check: (s: AppState) => certificationPassed(certScores(s, c.id)) }));

@@ -1,139 +1,87 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { z } from "zod";
-import { CheckCircle2, XCircle, Loader2, Sparkle } from "lucide-react";
+import { Loader2, Sparkle, ShieldCheck, Award, BookOpen } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { PageHeader } from "@/components/AppShell";
+import { QuestionCard } from "@/components/QuestionCard";
 import { jsonAi } from "@/lib/ai-client";
 import { chapters, getChapter } from "@/lib/textbook";
 import { useAppState } from "@/lib/store";
+import { getCert, certIdSchema, chapterPractice } from "@/lib/training";
+import { quizResultSchema, validQuestions, quizScore, type Question, type QuizAnswer } from "@/lib/assessment";
 
 export const Route = createFileRoute("/quiz")({
-  validateSearch: z.object({ ch: z.number().optional(), go: z.number().optional() }),
-  head: () => ({
-    meta: [
-      { title: "章节测验 · 外贸学院" },
-      { name: "description", content: "按章节 AI 出题：单选、判断、情景题，即时批改并引用教材解析。" },
-      { property: "og:title", content: "章节测验 · 外贸学院" },
-      { property: "og:description", content: "AI 按章节出题，即时批改。" },
-      { property: "og:type", content: "website" },
-      { name: "twitter:card", content: "summary" },
-    ],
-  }),
-  component: QuizPage,
+  validateSearch: z.object({ ch: z.number().int().min(1).max(41).optional(), go: z.number().optional(), cert: certIdSchema.optional() }),
+  head: () => ({ meta: [
+    { title: "章节测验与认证考核 · 外贸学院" },
+    { name: "description", content: "单选、判断、情景、找茬、排序五类章节题与冷面考官认证考核。" },
+    { property: "og:title", content: "章节测验与认证考核 · 外贸学院" },
+    { property: "og:description", content: "五类教材测验，练习即时解析、认证统一交卷评分。" },
+    { property: "og:type", content: "website" }, { name: "twitter:card", content: "summary" },
+  ] }), component: QuizPage,
 });
-
-type Q = { type: string; question: string; options: string[]; answer: number; explanation: string };
-const TYPE: Record<string, string> = { single: "单选", judge: "判断", scenario: "情景" };
-
 function QuizPage() {
-  const { ch, go } = Route.useSearch();
+  const { ch, go, cert: certId } = Route.useSearch();
+  const cert = getCert(certId);
   const { state, update } = useAppState();
-  const [sel, setSel] = useState<number>(ch ?? 1);
-  const [qs, setQs] = useState<Q[] | null>(null);
-  const [ans, setAns] = useState<Record<number, number>>({});
+  const [sel, setSel] = useState(ch ?? cert?.chapters[0] ?? 1);
+  const [qs, setQs] = useState<Question[] | null>(null);
+  const [answers, setAnswers] = useState<Record<number, QuizAnswer>>({});
   const [loading, setLoading] = useState(false);
-  const [err, setErr] = useState("");
-  const c = getChapter(sel)!;
-  useEffect(() => {
-    if (ch) setSel(ch);
-  }, [ch]);
-  const [autoKey, setAutoKey] = useState<number | undefined>();
-  useEffect(() => {
-    if (go && go !== autoKey && (!ch || sel === ch)) {
-      setAutoKey(go);
-      void gen();
-    }
-  });
-
-  async function gen() {
-    setLoading(true);
-    setErr("");
-    setQs(null);
-    setAns({});
+  const [error, setError] = useState("");
+  const [submitted, setSubmitted] = useState(false);
+  const autoKey = useRef<number | undefined>(undefined);
+  const requestLock = useRef(false);
+  const scope = useRef(0);
+  useEffect(() => { scope.current += 1; setSel(ch ?? cert?.chapters[0] ?? 1); setQs(null); setAnswers({}); setSubmitted(false); }, [ch, certId]);
+  const gen = useCallback(async () => {
+    if (requestLock.current) return;
+    requestLock.current = true;
+    const currentScope = scope.current;
+    setLoading(true); setError(""); setQs(null); setAnswers({}); setSubmitted(false);
     try {
-      const r = await jsonAi<{ questions: Q[] }>({ mode: "quiz", title: `第${c.id}章 ${c.title}`, context: c.body, count: 5 });
-      setQs(r.questions);
-    } catch (e) {
-      setErr((e as Error).message);
-    } finally {
-      setLoading(false);
-    }
+      const c = getChapter(sel);
+      if (!c) throw new Error("章节不存在");
+      const context = cert ? cert.chapters.map((id) => getChapter(id)?.body ?? "").join("\n\n") : c.body;
+      const result = quizResultSchema.parse(await jsonAi({ mode: "quiz", title: cert ? cert.name : `第${c.id}章 ${c.title}`, context: context.slice(0, 24000), count: 5, examiner: Boolean(cert), cert: cert?.id }));
+      if (!validQuestions(result.questions)) throw new Error("题目不完整，请重新出题");
+      if (scope.current === currentScope) setQs(result.questions);
+    } catch (e) { if (scope.current === currentScope) setError(e instanceof Error ? e.message : "出题失败"); }
+    finally { requestLock.current = false; setLoading(false); }
+  }, [sel, certId]);
+  useEffect(() => { if (go && autoKey.current !== go && sel === (ch ?? cert?.chapters[0] ?? 1)) { autoKey.current = go; void gen(); } }, [go, ch, sel, gen, certId]);
+  const complete = Boolean(qs && Object.keys(answers).length === qs.length);
+  const score = qs ? quizScore(qs, answers) : 0;
+  const practice = chapterPractice(sel);
+  function storeScore(next: Record<number, QuizAnswer>) {
+    if (!qs) return;
+    const score = quizScore(qs, next);
+    update((s) => cert ? ({ ...s, assessmentScores: { ...s.assessmentScores, [cert.id]: { ...s.assessmentScores[cert.id], knowledge: score } } }) : ({ ...s, quizScores: { ...s.quizScores, [sel]: Math.max(s.quizScores[sel] ?? 0, score) } }));
   }
-
-  const answered = qs ? Object.keys(ans).length : 0;
-  const correct = qs ? qs.filter((q, i) => ans[i] === q.answer).length : 0;
-  const allDone = qs && answered === qs.length;
-
-  function pick(i: number, o: number) {
-    if (ans[i] != null || !qs) return;
-    const next = { ...ans, [i]: o };
-    setAns(next);
-    if (Object.keys(next).length === qs.length) {
-      const pct = Math.round((qs.filter((q, j) => next[j] === q.answer).length / qs.length) * 100);
-      update((s) => ({ ...s, quizScores: { ...s.quizScores, [sel]: Math.max(s.quizScores[sel] ?? 0, pct) } }));
-    }
+  function pick(i: number, answer: QuizAnswer) {
+    if (answers[i] !== undefined || !qs) return;
+    const next = { ...answers, [i]: answer }; setAnswers(next);
+    if (!cert && Object.keys(next).length === qs.length) { storeScore(next); setSubmitted(true); }
   }
-
-  return (
-    <div>
-      <PageHeader kicker="QUIZ" title="章节测验" desc="AI 依据章节内容即时出题；不会把教材中已标注的错误写法当答案。" />
-      <div className="mx-auto max-w-3xl space-y-6 p-6">
-        <div className="flex flex-wrap items-center gap-3 rounded-lg border bg-card p-4 shadow-card">
-          <select value={sel} onChange={(e) => { setSel(Number(e.target.value)); setQs(null); }} className="h-10 flex-1 rounded border bg-background px-3 text-sm">
-            {chapters.map((x) => (
-              <option key={x.id} value={x.id}>
-                第{x.id}章 {x.title}{state.quizScores[x.id] != null ? `（最佳 ${state.quizScores[x.id]}）` : ""}
-              </option>
-            ))}
-          </select>
-          <Button onClick={gen} disabled={loading}>
-            {loading ? <Loader2 className="h-4 w-4 animate-spin" /> : <Sparkle className="h-4 w-4" />}
-            {loading ? "出题中…" : qs ? "换一组" : "生成 5 道题"}
-          </Button>
-        </div>
-        {err && <div className="rounded border border-destructive/40 bg-destructive/10 px-3 py-2 text-sm text-destructive">{err}</div>}
-        {loading && <div className="space-y-3">{[0, 1, 2].map((i) => <div key={i} className="h-32 animate-pulse rounded-lg bg-muted" />)}</div>}
-        {qs?.map((q, i) => (
-          <div key={i} className="rounded-lg border bg-card p-5 shadow-card">
-            <div className="flex items-center gap-2 text-xs">
-              <span className="rounded bg-secondary px-2 py-0.5 font-semibold">{TYPE[q.type] ?? "单选"}</span>
-              <span className="font-mono text-muted-foreground">Q{i + 1}</span>
-            </div>
-            <div className="mt-2 font-medium">{q.question}</div>
-            <div className="mt-3 space-y-2">
-              {q.options.map((o, j) => {
-                const chosen = ans[i] === j;
-                const show = ans[i] != null;
-                const right = j === q.answer;
-                return (
-                  <button
-                    key={j}
-                    onClick={() => pick(i, j)}
-                    className={`flex w-full items-center gap-2 rounded border px-3 py-2 text-left text-sm ${
-                      show && right ? "border-success bg-success/10" : show && chosen ? "border-destructive bg-destructive/10" : "hover:border-primary"
-                    }`}
-                  >
-                    {show && right ? <CheckCircle2 className="h-4 w-4 text-success" /> : show && chosen ? <XCircle className="h-4 w-4 text-destructive" /> : <span className="w-4" />}
-                    {o}
-                  </button>
-                );
-              })}
-            </div>
-            {ans[i] != null && <div className="mt-3 rounded bg-muted p-3 text-sm"><b>解析：</b>{q.explanation}</div>}
-          </div>
-        ))}
-        {allDone && (
-          <div className="rounded-lg bg-hero p-6 text-center text-navy-foreground">
-            <div className="font-display text-4xl font-bold">{Math.round((correct / qs!.length) * 100)} 分</div>
-            <div className="mt-1 text-sm opacity-80">答对 {correct}/{qs!.length}</div>
-            <div className="mt-4 flex justify-center gap-2">
-              <Button variant="secondary" asChild><Link to="/learn/$id" params={{ id: String(sel) }}>回看本章</Link></Button>
-              <Button onClick={gen}>再来一组</Button>
-            </div>
-          </div>
-        )}
+  return <div>
+    <PageHeader kicker={cert ? "CERTIFICATION EXAM" : "CHAPTER QUIZ"} title={cert ? `${cert.name} · 知识考核` : "章节测验"}>
+      {cert && <Button variant="outline" size="sm" asChild><Link to="/certs" search={{ cert: cert.id }}><Award />返回认证</Link></Button>}
+    </PageHeader>
+    <div className="mx-auto max-w-3xl space-y-5 p-4 pb-24 md:p-6 md:pb-24">
+      {cert && <div className="flex items-center gap-3 border-b pb-4 text-sm"><ShieldCheck className="h-5 w-5 shrink-0 text-primary" /><div><b>冷面考官 · 知识占30%</b><p className="mt-1 text-xs text-muted-foreground">第{cert.chapters.join("、")}章 · 统一交卷后公布分数与解析</p></div></div>}
+      <div className="flex flex-wrap items-center gap-3">
+        {!cert && <Select value={String(sel)} disabled={loading} onValueChange={(v) => { scope.current += 1; setSel(Number(v)); setQs(null); setAnswers({}); setSubmitted(false); }}><SelectTrigger className="min-w-0 flex-1" aria-label="测验章节"><SelectValue /></SelectTrigger><SelectContent>{chapters.map((c) => <SelectItem key={c.id} value={String(c.id)}>第{c.id}章 {c.title}</SelectItem>)}</SelectContent></Select>}
+        <Button onClick={() => void gen()} disabled={loading}>{loading ? <Loader2 className="animate-spin" /> : <Sparkle />}{loading ? "出题中…" : qs ? "重新出题" : "生成5道题"}</Button>
+        {qs && <span className="ml-auto font-mono text-sm text-muted-foreground">{Object.keys(answers).length} / {qs.length}</span>}
       </div>
+      {error && <p role="alert" className="rounded border border-destructive/30 bg-destructive/10 p-3 text-sm text-destructive">{error}</p>}
+      {loading && <div className="flex min-h-52 items-center justify-center gap-3 text-muted-foreground"><Loader2 className="animate-spin" />正在生成五类题目…</div>}
+      {!qs && !loading && !error && <div className="flex min-h-52 flex-col items-center justify-center gap-3 border border-dashed text-muted-foreground"><BookOpen className="h-10 w-10 opacity-40" /><p className="text-sm">单选 · 判断 · 情景 · 找茬 · 排序</p></div>}
+      {qs?.map((q, i) => <QuestionCard key={`${qs[0]?.question}-${i}`} question={q} index={i} answer={answers[i]} reveal={!cert || submitted} onAnswer={(answer) => pick(i, answer)} />)}
+      {cert && qs && !submitted && <Button className="w-full" disabled={!complete} onClick={() => { storeScore(answers); setSubmitted(true); }}><ShieldCheck />交卷并评分</Button>}
+      {submitted && qs && <section className="border-y bg-secondary/50 px-4 py-6 text-center"><div className="font-display text-4xl font-bold text-primary">{score} 分</div><p className="mt-2 text-sm text-muted-foreground">{cert ? "本次成绩已计入该项认证" : "最佳成绩已保存"}</p><div className="mt-5 flex flex-wrap justify-center gap-2"><Button variant="outline" asChild><Link to="/learn/$id" params={{ id: String(sel) }}>回看教材</Link></Button><Button variant="outline" asChild><Link to="/roleplay" search={{ sc: cert?.scenario ?? practice.scenario, cert: cert?.id }}>继续场景考核</Link></Button><Button asChild><Link to="/certs" search={{ cert: cert?.id ?? practice.cert }}>查看认证 <Award /></Link></Button></div></section>}
     </div>
-  );
+  </div>;
 }

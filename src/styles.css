@@ -101,6 +101,7 @@
     background-color: var(--color-background);
     color: var(--color-foreground);
     font-family: var(--font-sans);
+    letter-spacing: 0;
   }
   h1, h2, h3 {
     font-family: var(--font-display);
@@ -135,3 +136,7 @@
 .prose-chat p { margin: 0.4rem 0; }
 .prose-chat ul { list-style: disc; margin-left: 1.2rem; }
 .prose-chat ol { list-style: decimal; margin-left: 1.2rem; }
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation-duration: 0.01ms !important; transition-duration: 0.01ms !important; scroll-behavior: auto !important; }
+}

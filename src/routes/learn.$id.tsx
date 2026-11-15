@@ -5,6 +5,7 @@ import { Markdown } from "@/components/Markdown";
 import { TutorChat } from "@/components/TutorChat";
 import { errata, getChapter, parts } from "@/lib/textbook";
 import { useAppState } from "@/lib/store";
+import { chapterPractice } from "@/lib/training";
 
 export const Route = createFileRoute("/learn/$id")({
   loader: ({ params }) => {
@@ -30,8 +31,11 @@ export const Route = createFileRoute("/learn/$id")({
 
 function ChapterPage() {
   const { id } = Route.useLoaderData();
-  const c = getChapter(id)!;
+  const c = getChapter(id);
   const { state, update } = useAppState();
+  if (!c) return null;
+  const practice = chapterPractice(id);
+  const toolPath = practice.tool === "documents" ? "/document-check" : practice.tool === "english" ? "/english-coach" : "/quote-check";
   const read = state.readChapters.includes(id);
   const part = parts[c.part - 1];
   const errs = errata.filter((e) => e.chapter === id);
@@ -55,6 +59,9 @@ function ChapterPage() {
               <GraduationCap className="h-4 w-4" /> 本章测验
             </Link>
           </Button>
+          <Button size="sm" variant="outline" asChild><Link to="/roleplay" search={{ sc: practice.scenario }}>场景陪练</Link></Button>
+          <Button size="sm" variant="outline" asChild><Link to={toolPath}>实务练习</Link></Button>
+          <Button size="sm" variant="outline" asChild><Link to="/certs" search={{ cert: practice.cert }}>能力认证</Link></Button>
         </div>
         {errs.length > 0 && (
           <div className="mt-6 rounded border border-warning bg-warning/15 p-4 text-sm">

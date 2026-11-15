@@ -1,7 +1,9 @@
 import { Link, useRouterState } from "@tanstack/react-router";
-import type { ReactNode } from "react";
+import { useState, type ReactNode } from "react";
 import { VoiceAssistant } from "@/components/VoiceAssistant";
-import { Anchor, BookOpen, ClipboardCheck, GraduationCap, LayoutDashboard, Mic, MessagesSquare, Award } from "lucide-react";
+import { Button } from "@/components/ui/button";
+import { Sheet, SheetContent, SheetTitle, SheetTrigger, SheetDescription } from "@/components/ui/sheet";
+import { Anchor, BookOpen, ClipboardCheck, GraduationCap, LayoutDashboard, Mic, MessagesSquare, Award, FileCheck2, Files, Languages, Menu } from "lucide-react";
 
 const NAV = [
   { to: "/", label: "学习驾驶舱", icon: LayoutDashboard },
@@ -10,11 +12,15 @@ const NAV = [
   { to: "/roleplay", label: "客户陪练", icon: Mic },
   { to: "/quiz", label: "章节测验", icon: GraduationCap },
   { to: "/toolkit", label: "模板与检查表", icon: ClipboardCheck },
+  { to: "/quote-check", label: "报价与合同检查", icon: FileCheck2 },
+  { to: "/document-check", label: "单据核对", icon: Files },
+  { to: "/english-coach", label: "商务英语教练", icon: Languages },
   { to: "/certs", label: "能力认证", icon: Award },
 ] as const;
 
 export function AppShell({ children }: { children: ReactNode }) {
   const path = useRouterState({ select: (s) => s.location.pathname });
+  const [menuOpen, setMenuOpen] = useState(false);
   return (
     <div className="flex min-h-screen">
       <aside className="sticky top-0 hidden h-screen w-60 shrink-0 flex-col bg-sidebar text-sidebar-foreground md:flex">
@@ -29,7 +35,7 @@ export function AppShell({ children }: { children: ReactNode }) {
             </div>
           </div>
         </div>
-        <nav className="flex-1 space-y-1 p-3">
+        <nav className="flex-1 space-y-1 overflow-y-auto p-3">
           {NAV.map((n) => {
             const active = n.to === "/" ? path === "/" : path.startsWith(n.to);
             return (
@@ -51,14 +57,17 @@ export function AppShell({ children }: { children: ReactNode }) {
         </div>
       </aside>
       <div className="flex min-w-0 flex-1 flex-col">
-        <header className="flex items-center gap-2 overflow-x-auto border-b bg-sidebar px-3 py-2 text-sidebar-foreground md:hidden">
-          {NAV.map((n) => (
-            <Link key={n.to} to={n.to} className="whitespace-nowrap rounded px-2 py-1 text-xs" activeProps={{ className: "bg-sidebar-accent" }}>
-              {n.label}
-            </Link>
-          ))}
+        <header className="flex items-center justify-between gap-3 border-b bg-sidebar px-4 py-3 text-sidebar-foreground md:hidden">
+          <Link to="/" className="flex items-center gap-2 font-display text-base font-bold"><Anchor className="h-5 w-5 text-sidebar-primary" />外贸学院</Link>
+          <Sheet open={menuOpen} onOpenChange={setMenuOpen}>
+            <SheetTrigger asChild><Button size="icon" variant="ghost" aria-label="打开全部页面" className="hover:bg-sidebar-accent hover:text-sidebar-foreground"><Menu /></Button></SheetTrigger>
+            <SheetContent side="right" className="w-[min(320px,85vw)] overflow-y-auto bg-background">
+              <SheetTitle>外贸学院</SheetTitle><SheetDescription className="sr-only">全部学习与实务页面</SheetDescription>
+              <nav className="mt-6 space-y-1">{NAV.map((n) => <Button asChild variant="ghost" key={n.to} className={`w-full justify-start ${n.to === "/" ? path === "/" ? "bg-accent" : "" : path.startsWith(n.to) ? "bg-accent" : ""}`}><Link to={n.to} onClick={() => setMenuOpen(false)}><n.icon />{n.label}</Link></Button>)}</nav>
+            </SheetContent>
+          </Sheet>
         </header>
-        <main className="flex-1">{children}</main>
+        <main className="min-w-0 flex-1">{children}</main>
       </div>
       <VoiceAssistant />
     </div>

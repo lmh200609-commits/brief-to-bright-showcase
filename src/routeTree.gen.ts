@@ -11,7 +11,10 @@
 import { Route as rootRouteImport } from './routes/__root'
 import { Route as IndexRouteImport } from './routes/index'
 import { Route as CertsRouteImport } from './routes/certs'
+import { Route as DocumentCheckRouteImport } from './routes/document-check'
+import { Route as EnglishCoachRouteImport } from './routes/english-coach'
 import { Route as QuizRouteImport } from './routes/quiz'
+import { Route as QuoteCheckRouteImport } from './routes/quote-check'
 import { Route as RoleplayRouteImport } from './routes/roleplay'
 import { Route as ToolkitRouteImport } from './routes/toolkit'
 import { Route as TutorRouteImport } from './routes/tutor'
@@ -29,9 +32,24 @@ const CertsRoute = CertsRouteImport.update({
   path: '/certs',
   getParentRoute: () => rootRouteImport,
 } as any)
+const DocumentCheckRoute = DocumentCheckRouteImport.update({
+  id: '/document-check',
+  path: '/document-check',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const EnglishCoachRoute = EnglishCoachRouteImport.update({
+  id: '/english-coach',
+  path: '/english-coach',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const QuizRoute = QuizRouteImport.update({
   id: '/quiz',
   path: '/quiz',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const QuoteCheckRoute = QuoteCheckRouteImport.update({
+  id: '/quote-check',
+  path: '/quote-check',
   getParentRoute: () => rootRouteImport,
 } as any)
 const RoleplayRoute = RoleplayRouteImport.update({
@@ -68,7 +86,10 @@ const LearnIdRoute = LearnIdRouteImport.update({
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
   '/certs': typeof CertsRoute
+  '/document-check': typeof DocumentCheckRoute
+  '/english-coach': typeof EnglishCoachRoute
   '/quiz': typeof QuizRoute
+  '/quote-check': typeof QuoteCheckRoute
   '/roleplay': typeof RoleplayRoute
   '/toolkit': typeof ToolkitRoute
   '/tutor': typeof TutorRoute
@@ -79,7 +100,10 @@ export interface FileRoutesByFullPath {
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
   '/certs': typeof CertsRoute
+  '/document-check': typeof DocumentCheckRoute
+  '/english-coach': typeof EnglishCoachRoute
   '/quiz': typeof QuizRoute
+  '/quote-check': typeof QuoteCheckRoute
   '/roleplay': typeof RoleplayRoute
   '/toolkit': typeof ToolkitRoute
   '/tutor': typeof TutorRoute
@@ -91,7 +115,10 @@ export interface FileRoutesById {
   __root__: typeof rootRouteImport
   '/': typeof IndexRoute
   '/certs': typeof CertsRoute
+  '/document-check': typeof DocumentCheckRoute
+  '/english-coach': typeof EnglishCoachRoute
   '/quiz': typeof QuizRoute
+  '/quote-check': typeof QuoteCheckRoute
   '/roleplay': typeof RoleplayRoute
   '/toolkit': typeof ToolkitRoute
   '/tutor': typeof TutorRoute
@@ -104,7 +131,10 @@ export interface FileRouteTypes {
   fullPaths:
     | '/'
     | '/certs'
+    | '/document-check'
+    | '/english-coach'
     | '/quiz'
+    | '/quote-check'
     | '/roleplay'
     | '/toolkit'
     | '/tutor'
@@ -115,7 +145,10 @@ export interface FileRouteTypes {
   to:
     | '/'
     | '/certs'
+    | '/document-check'
+    | '/english-coach'
     | '/quiz'
+    | '/quote-check'
     | '/roleplay'
     | '/toolkit'
     | '/tutor'
@@ -126,7 +159,10 @@ export interface FileRouteTypes {
     | '__root__'
     | '/'
     | '/certs'
+    | '/document-check'
+    | '/english-coach'
     | '/quiz'
+    | '/quote-check'
     | '/roleplay'
     | '/toolkit'
     | '/tutor'
@@ -138,7 +174,10 @@ export interface FileRouteTypes {
 export interface RootRouteChildren {
   IndexRoute: typeof IndexRoute
   CertsRoute: typeof CertsRoute
+  DocumentCheckRoute: typeof DocumentCheckRoute
+  EnglishCoachRoute: typeof EnglishCoachRoute
   QuizRoute: typeof QuizRoute
+  QuoteCheckRoute: typeof QuoteCheckRoute
   RoleplayRoute: typeof RoleplayRoute
   ToolkitRoute: typeof ToolkitRoute
   TutorRoute: typeof TutorRoute
@@ -163,11 +202,32 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof CertsRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/document-check': {
+      id: '/document-check'
+      path: '/document-check'
+      fullPath: '/document-check'
+      preLoaderRoute: typeof DocumentCheckRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/english-coach': {
+      id: '/english-coach'
+      path: '/english-coach'
+      fullPath: '/english-coach'
+      preLoaderRoute: typeof EnglishCoachRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/quiz': {
       id: '/quiz'
       path: '/quiz'
       fullPath: '/quiz'
       preLoaderRoute: typeof QuizRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/quote-check': {
+      id: '/quote-check'
+      path: '/quote-check'
+      fullPath: '/quote-check'
+      preLoaderRoute: typeof QuoteCheckRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/roleplay': {
@@ -218,7 +278,10 @@ declare module '@tanstack/react-router' {
 const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
   CertsRoute: CertsRoute,
+  DocumentCheckRoute: DocumentCheckRoute,
+  EnglishCoachRoute: EnglishCoachRoute,
   QuizRoute: QuizRoute,
+  QuoteCheckRoute: QuoteCheckRoute,
   RoleplayRoute: RoleplayRoute,
   ToolkitRoute: ToolkitRoute,
   TutorRoute: TutorRoute,

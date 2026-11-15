@@ -1,4 +1,4 @@
-import { createFileRoute } from "@tanstack/react-router";
+import { createFileRoute, Link } from "@tanstack/react-router";
 import { Copy } from "lucide-react";
 import { toast } from "sonner";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
@@ -32,8 +32,9 @@ function Toolkit() {
     <div>
       <PageHeader kicker="TOOLKIT" title="模板与检查表" desc="第38、40、41章的可执行工具" />
       <div className="p-6 md:px-10">
+        <div className="mb-5 flex flex-wrap gap-2 border-b pb-4"><Button variant="outline" size="sm" asChild><Link to="/quote-check">检查报价与合同</Link></Button><Button variant="outline" size="sm" asChild><Link to="/document-check">核对单据</Link></Button><Button variant="outline" size="sm" asChild><Link to="/english-coach">润色商务英语</Link></Button><Button variant="outline" size="sm" asChild><Link to="/certs">提交认证产出物</Link></Button></div>
         <Tabs defaultValue="check">
-          <TabsList>
+          <TabsList className="h-auto flex-wrap justify-start">
             <TabsTrigger value="check">一单到底检查表</TabsTrigger>
             <TabsTrigger value="tpl">关键模板</TabsTrigger>
             <TabsTrigger value="90">90天路线</TabsTrigger>

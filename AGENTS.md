@@ -13,3 +13,7 @@
 - All AI calls go through the single server route /api/ai (src/lib/ai/ai.server.ts) with a `mode` switch; keeps prompts and keys server-side.
 - Learner progress is stored in localStorage (src/lib/store.ts) — demo MVP, no login.
 - Voice assistant (src/components/VoiceAssistant.tsx) uses /api/ai mode "assistant" returning {reply, actions}; actions map to routes in src/lib/assistant-actions.ts, and speech goes through the swappable VoiceProvider (src/lib/voice/provider.ts) so a Doubao realtime provider can replace the browser one.
+- Training definitions and grading are centralized in src/lib/training.ts; certification-specific assessment records remain separate from ordinary practice so unrelated scores cannot unlock a badge.
+- Quiz answer models and checking live in src/lib/assessment.ts; ordering answers are index permutations, not scalar choices.
+- AI request/output contracts live in src/lib/ai/schemas.ts and use strict structured output; the server validates generated questions and calculates rubric totals rather than trusting model arithmetic.
+- The three dedicated trade-tool routes share src/components/TradeTool.tsx; drafts and source-stamped reports persist across navigation and cannot be transferred as current results after edits.

@@ -13,16 +13,23 @@ export function TutorChat({ title, context, starters }: { title?: string; contex
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState("");
   const ctrl = useRef<AbortController | null>(null);
+  const generation = useRef(0);
   const end = useRef<HTMLDivElement>(null);
   useEffect(() => {
     end.current?.scrollIntoView({ block: "end" });
   }, [msgs]);
   useEffect(() => {
+    generation.current += 1;
+    ctrl.current?.abort();
+    setBusy(false);
+    setErr("");
     setMsgs([]);
+    return () => { generation.current += 1; ctrl.current?.abort(); };
   }, [title]);
 
   async function send(text: string) {
     if (!text.trim() || busy) return;
+    const current = generation.current;
     setErr("");
     const next: ChatMsg[] = [...msgs, { role: "user", content: text.trim() }];
     setMsgs([...next, { role: "assistant", content: "" }]);
@@ -32,16 +39,16 @@ export function TutorChat({ title, context, starters }: { title?: string; contex
     try {
       await streamAi(
         { mode: "tutor", messages: next, title, context, profile: state.profile ?? undefined },
-        (full) => setMsgs([...next, { role: "assistant", content: full }]),
+        (full) => { if (generation.current === current) setMsgs([...next, { role: "assistant", content: full }]); },
         ctrl.current.signal,
       );
     } catch (e) {
-      if ((e as Error).name !== "AbortError") {
+      if (generation.current === current && (e as Error).name !== "AbortError") {
         setErr((e as Error).message);
         setMsgs(next);
       }
     } finally {
-      setBusy(false);
+      if (generation.current === current) setBusy(false);
     }
   }
 
