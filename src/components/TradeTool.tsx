@@ -75,7 +75,7 @@ export function TradeTool({ kind }: { kind: ToolKind }) {
               {review && <ReviewOutput result={review} onCopy={copy} />}
               {english && <EnglishOutput result={english} onCopy={copy} />}
               <div className="flex flex-wrap gap-2 border-t pt-4">
-                <Button asChild disabled={stale}><Link to="/certs" search={{ cert: config.cert }} onClick={toArtifact}><FileCheck2 />作为认证草稿</Link></Button>
+                {stale ? <Button disabled><FileCheck2 />作为认证草稿</Button> : <Button asChild><Link to="/certs" search={{ cert: config.cert }} onClick={toArtifact}><FileCheck2 />作为认证草稿</Link></Button>}
                 <Button variant="outline" asChild><Link to="/roleplay" search={{ sc: kind === "quote" ? "price" : kind === "documents" ? "payment" : "inquiry" }}>继续客户陪练 <ArrowRight /></Link></Button>
               </div>
             </>}

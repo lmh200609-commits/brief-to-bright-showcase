@@ -26,6 +26,8 @@ export function createBrowserVoice(lang = "zh-CN"): VoiceProvider {
       rec.lang = lang;
       rec.interimResults = true;
       rec.continuous = false;
+      let ended = false;
+      const finish = () => { if (ended) return; ended = true; rec = null; onEnd(); };
       rec.onresult = (e) => {
         let t = "";
         let fin = false;
@@ -35,9 +37,9 @@ export function createBrowserVoice(lang = "zh-CN"): VoiceProvider {
         }
         onText(t, fin);
       };
-      rec.onend = () => { rec = null; onEnd(); };
-      rec.onerror = () => { rec = null; onEnd(); };
-      try { rec.start(); } catch { rec = null; onEnd(); }
+      rec.onend = finish;
+      rec.onerror = finish;
+      try { rec.start(); } catch { finish(); }
     },
     stopListening() { rec?.stop(); },
     speak(text, onEnd) {
