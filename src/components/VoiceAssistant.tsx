@@ -12,6 +12,8 @@ import { navTargetFor, checklistKey, type AssistantAction } from "@/lib/assistan
 import { createBrowserVoice } from "@/lib/voice/provider";
 import { createVoiceSession, type VoiceSession, type VoiceSessionState } from "@/lib/voice/session";
 import { readQuizSession, useQuizSession, preserveCurrentQuiz, quizSessionContext } from "@/lib/quiz-session";
+import { readRoleplaySession, preserveCurrentRoleplay, roleplaySessionContext } from "@/lib/roleplay-session";
+import { subscribePageVoice } from "@/lib/voice/media";
 
 const chapterList = chapters.map((c) => `${c.id}.${c.title}`).join("；");
 const checklistText = checklist.map((g, gi) => `组${gi + 1}「${g.title}」：` + g.items.map((it, ii) => `${ii + 1})${it.slice(0, 24)}`).join(" ")).join("\n");
@@ -42,7 +44,8 @@ export function VoiceAssistant() {
     const provider = createBrowserVoice();
     setSrOk(provider.supported);
     session.current = createVoiceSession(provider, { onState: setVoiceState, onTranscript: setInterim, onUtterance: (text) => { void sendCurrent.current(text); } });
-    return () => { session.current?.dispose(); session.current = null; };
+    const unsubscribe = subscribePageVoice((active) => session.current?.setPageMedia(active));
+    return () => { unsubscribe(); session.current?.dispose(); session.current = null; };
   }, []);
   useEffect(() => {
     end.current?.scrollIntoView({ block: "end" });
@@ -61,7 +64,7 @@ export function VoiceAssistant() {
 
   function run(actions: AssistantAction[], request: string) {
     let navigation: ReturnType<typeof navTargetFor> = null;
-    let preserved = false;
+    let preserved: "quiz" | "roleplay" | null = null;
     for (const a of actions || []) {
       if (a.type === "toggleChecklist") {
         const k = checklistKey(checklist, a.group, a.item);
@@ -69,7 +72,12 @@ export function VoiceAssistant() {
       }
       const currentQuiz = readQuizSession();
       if ((a.type === "startQuiz" && preserveCurrentQuiz(currentQuiz, a.chapter, request)) || (a.type === "navigate" && a.path === "/quiz" && currentQuiz && (currentQuiz.phase === "loading" || currentQuiz.phase === "ready"))) {
-        preserved = true;
+        preserved = "quiz";
+        continue;
+      }
+      const roleplay = readRoleplaySession();
+      if ((a.type === "startRoleplay" && preserveCurrentRoleplay(roleplay, a.scenario, a.persona, request)) || (a.type === "navigate" && a.path === "/roleplay" && roleplay && roleplay.phase !== "idle")) {
+        preserved = "roleplay";
         continue;
       }
       const t = navTargetFor(a);
@@ -90,9 +98,9 @@ export function VoiceAssistant() {
     setMsgs(next);
     setBusy(true);
     try {
-      const r = await jsonAi<{ reply: string; actions: AssistantAction[] }>({ mode: "assistant", messages: next, context: `${ctx}\n${quizSessionContext(readQuizSession())}`, profile: state.profile ?? undefined });
+      const r = await jsonAi<{ reply: string; actions: AssistantAction[] }>({ mode: "assistant", messages: next, context: `${ctx}\n${quizSessionContext(readQuizSession())}\n${roleplaySessionContext(readRoleplaySession())}`, profile: state.profile ?? undefined });
       const preserved = run(r.actions, q);
-      const reply = preserved ? readQuizSession()?.phase === "loading" ? "测验还在出题中，当前请求已保留，不会重复生成。" : "当前测验已保留，我们继续做现有题目，不重新出题。" : r.reply;
+      const reply = preserved === "roleplay" ? "当前陪练对话与点评已保留，不重新开始。" : preserved === "quiz" ? readQuizSession()?.phase === "loading" ? "测验还在出题中，当前请求已保留，不会重复生成。" : "当前测验已保留，我们继续做现有题目，不重新出题。" : r.reply;
       setMsgs([...next, { role: "assistant", content: reply }]);
       session.current?.completeRequest(reply, !live.current.muted);
     } catch (e) {

@@ -36,6 +36,7 @@ function QuizPage() {
   const autoKey = useRef<number | undefined>(undefined);
   const requestLock = useRef(false);
   const scope = useRef(0);
+  const queuedStart = useRef<number | undefined>(undefined);
   const selectedScope = useRef(`${ch ?? cert?.chapters[0] ?? 1}:${certId ?? "practice"}`);
   useEffect(() => {
     publishQuizSession({ chapter: sel, title: cert?.name ?? getChapter(sel)?.title ?? "", phase: loading ? "loading" : qs ? "ready" : error ? "error" : "idle", questions: (qs ?? []).map(({ type, question, options }) => ({ type, question, options })), answered: Object.keys(answers).map(Number), error });
@@ -62,7 +63,12 @@ function QuizPage() {
     } catch (e) { if (scope.current === currentScope) setError(e instanceof Error ? e.message : "出题失败"); }
     finally { requestLock.current = false; setLoading(false); }
   }, [sel, certId]);
-  useEffect(() => { if (go && autoKey.current !== go && sel === (ch ?? cert?.chapters[0] ?? 1)) { autoKey.current = go; void gen(); } }, [go, ch, sel, gen, certId]);
+  useEffect(() => {
+    if (go && autoKey.current !== go) queuedStart.current = go;
+    if (!loading && !requestLock.current && queuedStart.current && sel === (ch ?? cert?.chapters[0] ?? 1)) {
+      autoKey.current = queuedStart.current; queuedStart.current = undefined; void gen();
+    }
+  }, [go, ch, sel, gen, certId, loading]);
   const complete = Boolean(qs && Object.keys(answers).length === qs.length);
   const score = qs ? quizScore(qs, answers) : 0;
   const practice = chapterPractice(sel);

@@ -11,6 +11,7 @@ type Callbacks = {
 export function createVoiceSession(provider: VoiceProvider, callbacks: Callbacks) {
   let state: VoiceSessionState = { continuous: false, listening: false, speaking: false, error: "" };
   let busy = false;
+  let mediaBusy = false;
   let disposed = false;
   let recognition = 0;
   let speech = 0;
@@ -32,12 +33,12 @@ export function createVoiceSession(provider: VoiceProvider, callbacks: Callbacks
   };
   const resume = () => {
     clearTimer();
-    if (disposed || !state.continuous || busy || state.speaking || state.listening) return;
+    if (disposed || !state.continuous || busy || mediaBusy || state.speaking || state.listening) return;
     timer = setTimeout(() => { timer = undefined; startListening(); }, 350);
   };
 
   function startListening() {
-    if (disposed || !provider.supported || busy || state.speaking || state.listening) return;
+    if (disposed || !provider.supported || busy || mediaBusy || state.speaking || state.listening) return;
     clearTimer();
     const current = ++recognition;
     let finalText = "";
@@ -71,6 +72,11 @@ export function createVoiceSession(provider: VoiceProvider, callbacks: Callbacks
 
   return {
     getState: () => state,
+    setPageMedia(active: boolean) {
+      mediaBusy = active;
+      if (active) { clearTimer(); stopListening(); stopSpeaking(); callbacks.onTranscript(""); }
+      else resume();
+    },
     setContinuous(enabled: boolean) {
       emit({ continuous: enabled && provider.supported, error: "" });
       if (enabled && provider.supported) resume();

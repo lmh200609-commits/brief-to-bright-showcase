@@ -10,6 +10,7 @@ import { CERTS, useAppState, certScores } from "@/lib/store";
 import { getCert, certIdSchema, artifactResultSchema, type CertId } from "@/lib/training";
 import { jsonAi } from "@/lib/ai-client";
 import { getChapter } from "@/lib/textbook";
+import { runPendingTask, usePendingTask } from "@/lib/pending-task";
 
 export const Route = createFileRoute("/certs")({
   validateSearch: z.object({ cert: certIdSchema.optional() }),
@@ -44,7 +45,7 @@ function CertsPage() {
 function CertificationDetail({ id }: { id: CertId }) {
   const cert = getCert(id);
   const { state, update } = useAppState();
-  const [busy, setBusy] = useState(false); const [error, setError] = useState("");
+  const busy = usePendingTask(`artifact:${id}`); const [error, setError] = useState("");
   if (!cert) return null;
   const text = state.artifactDrafts[id] ?? state.artifacts[id]?.text ?? "";
   const submission = state.artifacts[id];
@@ -53,12 +54,13 @@ function CertificationDetail({ id }: { id: CertId }) {
   const toolPath = cert.tool === "quote" ? "/quote-check" : cert.tool === "documents" ? "/document-check" : "/english-coach";
   async function grade() {
     if (busy || !cert) return;
-    setBusy(true); setError("");
+    setError("");
     try {
-      const result = artifactResultSchema.parse(await jsonAi({ mode: "artifact", cert: id, submission: text.trim(), context: cert.chapters.map((ch) => getChapter(ch)?.body ?? "").join("\n\n").slice(0, 24000), examiner: true, profile: state.profile ?? undefined }));
-      update((s) => ({ ...s, artifacts: { ...s.artifacts, [id]: { text: text.trim(), result, submittedAt: new Date().toISOString() } }, artifactDrafts: { ...s.artifactDrafts, [id]: text.trim() } }));
+      await runPendingTask(`artifact:${id}`, async () => {
+        const result = artifactResultSchema.parse(await jsonAi({ mode: "artifact", cert: id, submission: text.trim(), context: cert.chapters.map((ch) => getChapter(ch)?.body ?? "").join("\n\n").slice(0, 24000), examiner: true, profile: state.profile ?? undefined }));
+        update((s) => ({ ...s, artifacts: { ...s.artifacts, [id]: { text: text.trim(), result, submittedAt: new Date().toISOString() } }, artifactDrafts: { ...s.artifactDrafts, [id]: s.artifactDrafts[id] ?? text.trim() } }));
+      });
     } catch (e) { setError(e instanceof Error ? e.message : "评分失败，请重试"); }
-    finally { setBusy(false); }
   }
   return <section id="cert-assessment" className="scroll-mt-4 border-t pt-6">
     <div className="mb-5 flex flex-wrap items-center justify-between gap-4"><div><h2 className="text-xl font-bold">{cert.name}</h2><p className="mt-1 text-xs text-muted-foreground">冷面考官 · 最新一次认证考核成绩</p></div><div className="text-right"><span className="font-display text-3xl font-bold text-primary">{scores.total}</span><span className="ml-1 text-xs text-muted-foreground">综合分</span></div></div>
