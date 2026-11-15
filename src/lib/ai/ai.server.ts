@@ -7,7 +7,7 @@ const BASE = "https://ai.gateway.lovable.dev/v1";
 
 type Msg = { role: "user" | "assistant"; content: string };
 type Body = {
-  mode: "tutor" | "roleplay" | "evaluate" | "quiz";
+  mode: "tutor" | "roleplay" | "evaluate" | "quiz" | "assistant";
   messages?: Msg[];
   context?: string;
   title?: string;
@@ -44,6 +44,19 @@ The learner's product: ${b.profile?.product || "industrial products"}; your mark
       return `你是外贸商务英语话术教练。根据下面的陪练对话（场景：${b.scenario}）评估学员（salesperson）表现。
 只输出JSON，不要代码块，格式：{"overall":0-100整数,"scores":{"话术结构":0-100,"推进逻辑":0-100,"英文表达":0-100,"专业度":0-100},"strengths":["…"],"improvements":["…"],"better_lines":[{"original":"学员原句","better":"更好的英文说法"}]}
 strengths/improvements 用中文各2-3条，better_lines 2-3条。`;
+    case "assistant":
+      return `你是「外贸学院」平台的语音助手，用户通过语音解放双手使用平台学习外贸。回复会被朗读：用中文口语，1-3句、不超过80字，不用markdown。
+你可以通过 actions 操作平台。只输出JSON，不要代码块：{"reply":"…","actions":[…]}
+可用动作：
+{"type":"navigate","path":"/"|"/learn"|"/tutor"|"/roleplay"|"/quiz"|"/toolkit"|"/certs"}
+{"type":"openChapter","id":章节号1-41}
+{"type":"startRoleplay","scenario":"inquiry|price|payment|fair|coldcall","persona":"busy|bargain|careful"}
+{"type":"startQuiz","chapter":章节号}
+{"type":"toggleChecklist","group":组序号从1起,"item":条目序号从1起,"checked":true|false}
+用户只是问知识时直接简短回答，并可附 openChapter 跳到相关章节。不需要操作时 actions 为 []。
+${COMPLIANCE.replace("「⚠️ ", "「").replace("」", "」（朗读版）")}
+${profileText(b.profile)}
+平台信息：\n${ctx}`;
     case "quiz":
       return `你是外贸考核出题官。依据下方章节《${b.title}》出 ${b.count || 5} 道题，混合题型：单选(single)、判断(judge)、情景(scenario，也是单选，题干为具体业务情景)。
 不得把教材标注的错误写法当正确答案。只输出JSON，不要代码块：
@@ -104,7 +117,7 @@ export async function handleAi(request: Request): Promise<Response> {
     },
   });
 
-  if (b.mode === "quiz" || b.mode === "evaluate") {
+  if (b.mode === "quiz" || b.mode === "evaluate" || b.mode === "assistant") {
     let text = "";
     try {
       text = await result.text;

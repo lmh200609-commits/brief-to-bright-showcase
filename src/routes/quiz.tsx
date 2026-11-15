@@ -1,5 +1,5 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { z } from "zod";
 import { CheckCircle2, XCircle, Loader2, Sparkle } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -9,7 +9,7 @@ import { chapters, getChapter } from "@/lib/textbook";
 import { useAppState } from "@/lib/store";
 
 export const Route = createFileRoute("/quiz")({
-  validateSearch: z.object({ ch: z.number().optional() }),
+  validateSearch: z.object({ ch: z.number().optional(), go: z.number().optional() }),
   head: () => ({
     meta: [
       { title: "章节测验 · 外贸学院" },
@@ -27,7 +27,7 @@ type Q = { type: string; question: string; options: string[]; answer: number; ex
 const TYPE: Record<string, string> = { single: "单选", judge: "判断", scenario: "情景" };
 
 function QuizPage() {
-  const { ch } = Route.useSearch();
+  const { ch, go } = Route.useSearch();
   const { state, update } = useAppState();
   const [sel, setSel] = useState<number>(ch ?? 1);
   const [qs, setQs] = useState<Q[] | null>(null);
@@ -35,6 +35,16 @@ function QuizPage() {
   const [loading, setLoading] = useState(false);
   const [err, setErr] = useState("");
   const c = getChapter(sel)!;
+  useEffect(() => {
+    if (ch) setSel(ch);
+  }, [ch]);
+  const [autoKey, setAutoKey] = useState<number | undefined>();
+  useEffect(() => {
+    if (go && go !== autoKey && (!ch || sel === ch)) {
+      setAutoKey(go);
+      void gen();
+    }
+  });
 
   async function gen() {
     setLoading(true);
