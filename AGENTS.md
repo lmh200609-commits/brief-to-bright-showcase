@@ -17,3 +17,4 @@
 - Quiz answer models and checking live in src/lib/assessment.ts; ordering answers are index permutations, not scalar choices.
 - AI request/output contracts live in src/lib/ai/schemas.ts and use strict structured output; the server validates generated questions and calculates rubric totals rather than trusting model arithmetic.
 - The three dedicated trade-tool routes share src/components/TradeTool.tsx; drafts and source-stamped reports persist across navigation and cannot be transferred as current results after edits.
+- Floating assistant placement uses src/hooks/use-floating-panel.ts with separate expanded/collapsed positions and viewport clamping; pointer and keyboard movement stay independent of voice and AI behavior.
