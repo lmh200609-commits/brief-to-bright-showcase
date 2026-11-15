@@ -1,4 +1,5 @@
 import { createFileRoute } from "@tanstack/react-router";
+import { z } from "zod";
 import { useEffect, useRef, useState } from "react";
 import { Mic, MicOff, Send, Volume2, VolumeX, Play, Flag, RotateCcw, UserRound } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -8,6 +9,7 @@ import { streamAi, jsonAi, type ChatMsg } from "@/lib/ai-client";
 import { useAppState } from "@/lib/store";
 
 export const Route = createFileRoute("/roleplay")({
+  validateSearch: z.object({ sc: z.string().optional(), pe: z.string().optional(), go: z.number().optional() }),
   head: () => ({
     meta: [
       { title: "客户语音陪练 · 外贸学院" },
@@ -59,6 +61,21 @@ function RoleplayPage() {
   const [evaluating, setEvaluating] = useState(false);
   const [srOk, setSrOk] = useState(true);
   const rec = useRef<SR | null>(null);
+  const search = Route.useSearch();
+  const pendingStart = useRef(false);
+  useEffect(() => {
+    const a = SCENARIOS.find((x) => x.id === search.sc);
+    const b = PERSONAS.find((x) => x.id === search.pe);
+    if (a) setSc(a);
+    if (b) setPe(b);
+    if (search.go) pendingStart.current = true;
+  }, [search.sc, search.pe, search.go]);
+  useEffect(() => {
+    if (pendingStart.current) {
+      pendingStart.current = false;
+      start();
+    }
+  });
   const end = useRef<HTMLDivElement>(null);
   useEffect(() => {
     end.current?.scrollIntoView({ block: "end" });
