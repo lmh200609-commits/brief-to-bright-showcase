@@ -1,7 +1,7 @@
 import { Link, useRouterState } from "@tanstack/react-router";
 import type { ReactNode } from "react";
 import { VoiceAssistant } from "@/components/VoiceAssistant";
-import { Anchor, BookOpen, ClipboardCheck, GraduationCap, LayoutDashboard, Mic, MessagesSquare, Award } from "lucide-react";
+import { Anchor, BookOpen, ClipboardCheck, GraduationCap, LayoutDashboard, Mic, MessagesSquare, Award, FileCheck2, Files, Languages } from "lucide-react";
 
 const NAV = [
   { to: "/", label: "学习驾驶舱", icon: LayoutDashboard },
@@ -10,6 +10,9 @@ const NAV = [
   { to: "/roleplay", label: "客户陪练", icon: Mic },
   { to: "/quiz", label: "章节测验", icon: GraduationCap },
   { to: "/toolkit", label: "模板与检查表", icon: ClipboardCheck },
+  { to: "/quote-check", label: "报价与合同检查", icon: FileCheck2 },
+  { to: "/document-check", label: "单据核对", icon: Files },
+  { to: "/english-coach", label: "商务英语教练", icon: Languages },
   { to: "/certs", label: "能力认证", icon: Award },
 ] as const;
 
@@ -29,7 +32,7 @@ export function AppShell({ children }: { children: ReactNode }) {
             </div>
           </div>
         </div>
-        <nav className="flex-1 space-y-1 p-3">
+        <nav className="flex-1 space-y-1 overflow-y-auto p-3">
           {NAV.map((n) => {
             const active = n.to === "/" ? path === "/" : path.startsWith(n.to);
             return (
@@ -58,7 +61,7 @@ export function AppShell({ children }: { children: ReactNode }) {
             </Link>
           ))}
         </header>
-        <main className="flex-1">{children}</main>
+        <main className="min-w-0 flex-1">{children}</main>
       </div>
       <VoiceAssistant />
     </div>

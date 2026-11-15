@@ -52,7 +52,7 @@ export function VoiceAssistant() {
         if (k) update((s) => ({ ...s, checklist: { ...s.checklist, [k]: a.checked ?? !s.checklist[k] } }));
       }
       const t = navTargetFor(a);
-      if (t) navigate(t as never);
+      if (t) void navigate(t);
     }
   }
 
@@ -98,38 +98,38 @@ export function VoiceAssistant() {
 
   if (!open)
     return (
-      <button
+      <Button
+        size="icon"
         aria-label="打开语音助手"
         onClick={() => setOpen(true)}
         className="fixed bottom-5 left-5 z-50 grid h-14 w-14 place-items-center rounded-full bg-primary text-primary-foreground shadow-lg ring-4 ring-primary/20 transition-transform hover:scale-105"
       >
         <AudioLines className="h-6 w-6" />
-      </button>
+      </Button>
     );
 
   return (
-    <div className="fixed bottom-5 left-5 z-50 flex h-[460px] w-[340px] max-w-[calc(100vw-2.5rem)] flex-col overflow-hidden rounded-lg border bg-card shadow-2xl">
+    <div className="fixed bottom-5 left-5 z-50 flex h-[460px] max-h-[calc(100dvh-2.5rem)] w-[340px] max-w-[calc(100vw-2.5rem)] flex-col overflow-hidden rounded-lg border bg-card shadow-2xl">
       <div className="flex items-center justify-between bg-navy px-3 py-2 text-navy-foreground">
         <div className="flex items-center gap-2 text-sm font-semibold">
           <AudioLines className="h-4 w-4" /> 语音助手
         </div>
         <div className="flex items-center gap-1">
-          <button aria-label={muted ? "开启朗读" : "静音"} onClick={() => { setMuted(!muted); voice.current?.stopSpeaking(); }} className="rounded p-1 hover:bg-white/10">
+          <Button size="icon" variant="ghost" aria-label={muted ? "开启朗读" : "静音"} onClick={() => { setMuted(!muted); voice.current?.stopSpeaking(); }} className="h-7 w-7 hover:bg-navy-foreground/10 hover:text-navy-foreground">
             {muted ? <VolumeX className="h-4 w-4" /> : <Volume2 className="h-4 w-4" />}
-          </button>
-          <button aria-label="关闭语音助手" onClick={() => { setOpen(false); voice.current?.stopSpeaking(); voice.current?.stopListening(); }} className="rounded p-1 hover:bg-white/10">
+          </Button>
+          <Button size="icon" variant="ghost" aria-label="关闭语音助手" onClick={() => { setOpen(false); voice.current?.stopSpeaking(); voice.current?.stopListening(); }} className="h-7 w-7 hover:bg-navy-foreground/10 hover:text-navy-foreground">
             <X className="h-4 w-4" />
-          </button>
+          </Button>
         </div>
       </div>
       <div className="flex-1 space-y-2 overflow-y-auto p-3 text-sm">
         {msgs.length === 0 && (
           <div className="space-y-2 text-muted-foreground">
-            <p>点麦克风直接说话，我会回答并帮你跳转。试试：</p>
-            {["打开第23章", "陪我练价格异议，客户要砍价老手", "给我出第8章的题", "我下一步该学什么？"].map((s) => (
-              <button key={s} onClick={() => send(s)} className="block w-full rounded border bg-background px-2 py-1.5 text-left text-xs hover:border-primary">
+            {["打开第23章", "打开报价与合同检查", "我要核对单据", "打开商务英语教练", "去会谈判认证"].map((s) => (
+              <Button variant="outline" key={s} onClick={() => send(s)} className="h-auto w-full justify-start whitespace-normal px-2 py-1.5 text-left text-xs">
                 {s}
-              </button>
+              </Button>
             ))}
           </div>
         )}

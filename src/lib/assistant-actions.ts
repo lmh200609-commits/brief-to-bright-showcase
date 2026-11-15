@@ -1,19 +1,27 @@
+import { getCert } from "./training";
+
 export type AssistantAction =
   | { type: "navigate"; path: string }
   | { type: "openChapter"; id: number }
   | { type: "startRoleplay"; scenario?: string; persona?: string }
   | { type: "startQuiz"; chapter: number }
-  | { type: "toggleChecklist"; group: number; item: number; checked?: boolean };
+  | { type: "toggleChecklist"; group: number; item: number; checked?: boolean }
+  | { type: "openCertification"; cert: string };
 
-const PATHS = ["/", "/learn", "/tutor", "/roleplay", "/quiz", "/toolkit", "/certs"];
+const PATHS = ["/", "/learn", "/tutor", "/roleplay", "/quiz", "/toolkit", "/certs", "/quote-check", "/document-check", "/english-coach"] as const;
 
-export type NavTarget = { to: string; params?: Record<string, string>; search?: Record<string, unknown> };
+export type NavTarget =
+  | { to: typeof PATHS[number] }
+  | { to: "/learn/$id"; params: { id: string } }
+  | { to: "/roleplay"; search: { sc?: string; pe?: string; go: number } }
+  | { to: "/quiz"; search: { ch: number; go: number } }
+  | { to: "/certs"; search: { cert: string } };
 
 /** Map an assistant action to a router navigation target (null = no navigation). */
 export function navTargetFor(a: AssistantAction, now = Date.now()): NavTarget | null {
   switch (a.type) {
     case "navigate":
-      return PATHS.includes(a.path) ? { to: a.path } : null;
+      return PATHS.find((path) => path === a.path) ? { to: PATHS.find((path) => path === a.path) ?? "/" } : null;
     case "openChapter":
       return a.id >= 1 && a.id <= 41 ? { to: "/learn/$id", params: { id: String(a.id) } } : null;
     case "startRoleplay":
@@ -22,6 +30,8 @@ export function navTargetFor(a: AssistantAction, now = Date.now()): NavTarget | 
       return a.chapter >= 1 && a.chapter <= 41 ? { to: "/quiz", search: { ch: a.chapter, go: now } } : null;
     case "toggleChecklist":
       return { to: "/toolkit" };
+    case "openCertification":
+      return getCert(a.cert) ? { to: "/certs", search: { cert: a.cert } } : null;
   }
 }
 
