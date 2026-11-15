@@ -34,7 +34,8 @@ function Dashboard() {
   const certs = CERTS.filter((c) => c.check(state)).length;
   const scores = Object.entries(state.quizScores);
   const weak = scores.filter(([, v]) => v < 70).map(([k]) => getChapter(Number(k))).filter(Boolean);
-  const nextCh = chapters.find((c) => !state.readChapters.includes(c.id)) ?? chapters[0]!;
+  const nextCh = chapters.find((c) => !state.readChapters.includes(c.id)) ?? chapters[0];
+  if (!nextCh) return null;
 
   return (
     <div>
@@ -94,6 +95,13 @@ function Dashboard() {
           </div>
         ))}
       </div>
+
+      <section className="mx-6 mb-7 border-y py-5 md:mx-10">
+        <h2 className="mb-3 text-lg font-bold">实务工作台</h2>
+        <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
+          {[{ to: "/quote-check", title: "报价与合同检查" }, { to: "/document-check", title: "单据交叉核对" }, { to: "/english-coach", title: "商务英语教练" }, { to: "/certs", title: "认证产出物" }].map((t) => <Button key={t.to} asChild variant="outline" className="justify-between"><Link to={t.to as "/quote-check" | "/document-check" | "/english-coach" | "/certs"}>{t.title}<ArrowRight /></Link></Button>)}
+        </div>
+      </section>
 
       <div className="grid gap-6 px-6 pb-10 md:px-10 lg:grid-cols-3">
         <section className="rounded-lg border bg-card p-5 shadow-card lg:col-span-2">

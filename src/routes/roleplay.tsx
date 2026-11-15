@@ -1,4 +1,4 @@
-import { createFileRoute } from "@tanstack/react-router";
+import { createFileRoute, Link } from "@tanstack/react-router";
 import { z } from "zod";
 import { useEffect, useRef, useState } from "react";
 import { Mic, MicOff, Send, Volume2, VolumeX, Play, Flag, RotateCcw, UserRound } from "lucide-react";
@@ -7,9 +7,10 @@ import { Textarea } from "@/components/ui/textarea";
 import { PageHeader } from "@/components/AppShell";
 import { streamAi, jsonAi, type ChatMsg } from "@/lib/ai-client";
 import { useAppState } from "@/lib/store";
+import { SCENARIOS, PERSONAS, getCert, certIdSchema, type CertId } from "@/lib/training";
 
 export const Route = createFileRoute("/roleplay")({
-  validateSearch: z.object({ sc: z.string().optional(), pe: z.string().optional(), go: z.number().optional() }),
+  validateSearch: z.object({ sc: z.string().optional(), pe: z.string().optional(), go: z.number().optional(), cert: certIdSchema.optional() }),
   head: () => ({
     meta: [
       { title: "客户语音陪练 · 外贸学院" },
@@ -23,19 +24,6 @@ export const Route = createFileRoute("/roleplay")({
   component: RoleplayPage,
 });
 
-const SCENARIOS = [
-  { id: "inquiry", name: "首次询盘回复", en: "The buyer sent an inquiry on a B2B platform and you are now on a first call to clarify needs" },
-  { id: "price", name: "价格异议", en: "The buyer received your quotation and says your price is 15% higher than a competitor" },
-  { id: "payment", name: "付款催收", en: "The goods are ready but the buyer has delayed the 70% balance payment for 10 days" },
-  { id: "fair", name: "展会接待", en: "The buyer walks up to your booth at a trade fair and is browsing your products" },
-  { id: "coldcall", name: "Cold Call", en: "You cold-call the buyer, a purchasing manager who has never heard of your company" },
-];
-const PERSONAS = [
-  { id: "busy", name: "忙碌直接型", en: "busy, impatient, direct German purchasing manager who values data" },
-  { id: "bargain", name: "砍价老手", en: "experienced bargainer who always pushes for discounts and longer payment terms" },
-  { id: "careful", name: "谨慎多疑型", en: "cautious buyer worried about quality, certifications and supplier reliability" },
-];
-
 type Eval = {
   overall: number;
   scores: Record<string, number>;
@@ -47,9 +35,14 @@ type Eval = {
 type SR = { start: () => void; stop: () => void; lang: string; interimResults: boolean; continuous: boolean; onresult: (e: { results: ArrayLike<ArrayLike<{ transcript: string }> & { isFinal: boolean }> }) => void; onend: () => void; onerror: () => void };
 
 function RoleplayPage() {
+  const { cert } = Route.useSearch();
+  return <RoleplaySession key={cert ?? "practice"} certId={cert} />;
+}
+function RoleplaySession({ certId }: { certId?: CertId }) {
+  const cert = getCert(certId);
   const { state, update } = useAppState();
-  const [sc, setSc] = useState(SCENARIOS[1]!);
-  const [pe, setPe] = useState(PERSONAS[1]!);
+  const [sc, setSc] = useState<typeof SCENARIOS[number]>(SCENARIOS.find((s) => s.id === cert?.scenario) ?? SCENARIOS[1]);
+  const [pe, setPe] = useState<typeof PERSONAS[number]>(PERSONAS[1]);
   const [msgs, setMsgs] = useState<ChatMsg[]>([]);
   const [started, setStarted] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -63,10 +56,13 @@ function RoleplayPage() {
   const rec = useRef<SR | null>(null);
   const search = Route.useSearch();
   const pendingStart = useRef(false);
+  const generation = useRef(0);
+  const activeRequest = useRef<AbortController | null>(null);
+  useEffect(() => () => { generation.current += 1; activeRequest.current?.abort(); rec.current?.stop(); if (typeof speechSynthesis !== "undefined") speechSynthesis.cancel(); }, []);
   useEffect(() => {
     const a = SCENARIOS.find((x) => x.id === search.sc);
     const b = PERSONAS.find((x) => x.id === search.pe);
-    if (a) setSc(a);
+    if (a && !cert) setSc(a);
     if (b) setPe(b);
     if (search.go) pendingStart.current = true;
   }, [search.sc, search.pe, search.go]);
@@ -97,20 +93,22 @@ function RoleplayPage() {
   }
 
   async function turn(history: ChatMsg[]) {
+    const current = generation.current;
+    const controller = new AbortController(); activeRequest.current = controller;
     setBusy(true);
     setErr("");
     setMsgs([...history, { role: "assistant", content: "" }]);
     try {
       const full = await streamAi(
-        { mode: "roleplay", messages: history, scenario: sc.en, persona: pe.en, profile: state.profile ?? undefined },
-        (t) => setMsgs([...history, { role: "assistant", content: t }]),
+        { mode: "roleplay", messages: history, scenario: sc.en, persona: pe.en, profile: state.profile ?? undefined, examiner: Boolean(cert), cert: cert?.id },
+        (t) => { if (generation.current === current) setMsgs([...history, { role: "assistant", content: t }]); },
+        controller.signal,
       );
-      speak(full);
+      if (generation.current === current) speak(full);
     } catch (e) {
-      setErr((e as Error).message);
-      setMsgs(history);
+      if (generation.current === current && !controller.signal.aborted) { setErr((e as Error).message); setMsgs(history); }
     } finally {
-      setBusy(false);
+      if (generation.current === current) setBusy(false);
     }
   }
 
@@ -122,7 +120,7 @@ function RoleplayPage() {
   }
 
   function send(text: string) {
-    if (!text.trim() || busy) return;
+    if (!text.trim() || busy || evaluating || evalRes) return;
     setInput("");
     turn([...msgs, { role: "user", content: text.trim() }]);
   }
@@ -162,9 +160,9 @@ function RoleplayPage() {
     setEvaluating(true);
     setErr("");
     try {
-      const r = await jsonAi<Eval>({ mode: "evaluate", messages: msgs, scenario: sc.name });
+      const r = await jsonAi<Eval>({ mode: "evaluate", messages: msgs, scenario: sc.name, examiner: Boolean(cert), cert: cert?.id });
       setEvalRes(r);
-      update((s) => ({ ...s, roleplayScores: { ...s.roleplayScores, [sc.id]: Math.max(s.roleplayScores[sc.id] ?? 0, r.overall) } }));
+      update((s) => cert ? ({ ...s, assessmentScores: { ...s.assessmentScores, [cert.id]: { ...s.assessmentScores[cert.id], roleplay: r.overall } } }) : ({ ...s, roleplayScores: { ...s.roleplayScores, [sc.id]: Math.max(s.roleplayScores[sc.id] ?? 0, r.overall) } }));
     } catch (e) {
       setErr((e as Error).message);
     } finally {
@@ -176,22 +174,24 @@ function RoleplayPage() {
 
   return (
     <div>
-      <PageHeader kicker="VOICE ROLE-PLAY" title="外贸客户扮演器" desc="AI 扮演外国买家，你用英文开口回应。说一句 → 听一句，结束后获得教练点评。">
+      <PageHeader kicker={cert ? "CERTIFICATION ROLE-PLAY" : "VOICE ROLE-PLAY"} title={cert ? `${cert.name} · 场景考核` : "外贸客户扮演器"}>
+        {cert && <Button variant="outline" size="sm" asChild><Link to="/certs" search={{ cert: cert.id }}>返回认证</Link></Button>}
         <Button variant="outline" size="sm" onClick={() => { setTts(!tts); speechSynthesis?.cancel(); }}>
           {tts ? <Volume2 className="h-4 w-4" /> : <VolumeX className="h-4 w-4" />} 朗读{tts ? "开" : "关"}
         </Button>
       </PageHeader>
 
       {!started ? (
-        <div className="mx-auto max-w-4xl space-y-6 p-6">
+        <div className="mx-auto max-w-4xl space-y-6 p-6 pb-24">
+          {cert && <div className="border-b pb-4 text-sm"><b className="text-primary">冷面考官 · 场景占40%</b><p className="mt-2 leading-relaxed text-muted-foreground">{cert.task}</p></div>}
           <section>
             <h2 className="text-sm font-bold">1. 选择场景</h2>
             <div className="mt-2 grid gap-2 sm:grid-cols-3 lg:grid-cols-5">
               {SCENARIOS.map((s) => (
-                <button key={s.id} onClick={() => setSc(s)} className={`rounded border p-3 text-left text-sm ${sc.id === s.id ? "border-primary bg-accent" : "bg-card hover:border-primary"}`}>
+                <Button variant="outline" disabled={Boolean(cert)} key={s.id} onClick={() => setSc(s)} className={`h-auto min-h-20 justify-start whitespace-normal p-3 text-left text-sm disabled:opacity-100 ${sc.id === s.id ? "border-primary bg-accent" : "bg-card"}`}><div>
                   <div className="font-semibold">{s.name}</div>
                   {state.roleplayScores[s.id] != null && <div className="mt-1 font-mono text-xs text-muted-foreground">最佳 {state.roleplayScores[s.id]}</div>}
-                </button>
+                </div></Button>
               ))}
             </div>
           </section>
@@ -199,10 +199,10 @@ function RoleplayPage() {
             <h2 className="text-sm font-bold">2. 选择客户性格</h2>
             <div className="mt-2 grid gap-2 sm:grid-cols-3">
               {PERSONAS.map((p) => (
-                <button key={p.id} onClick={() => setPe(p)} className={`rounded border p-3 text-left text-sm ${pe.id === p.id ? "border-primary bg-accent" : "bg-card hover:border-primary"}`}>
+                <Button variant="outline" key={p.id} onClick={() => setPe(p)} className={`h-auto min-h-20 flex-col items-start justify-start whitespace-normal p-3 text-left text-sm ${pe.id === p.id ? "border-primary bg-accent" : "bg-card"}`}>
                   <UserRound className="mb-1 h-4 w-4" />
                   <div className="font-semibold">{p.name}</div>
-                </button>
+                </Button>
               ))}
             </div>
           </section>
@@ -210,21 +210,21 @@ function RoleplayPage() {
             <div className="text-xs opacity-70">情景</div>
             <div className="mt-1">{sc.en}.</div>
             <Button className="mt-4" onClick={start}>
-              <Play className="h-4 w-4" /> 开始陪练
+              <Play className="h-4 w-4" /> {cert ? "开始场景考核" : "开始陪练"}
             </Button>
             {!srOk && <div className="mt-3 text-xs opacity-70">当前浏览器不支持语音识别，可以打字回复（推荐用 Chrome 体验语音）。</div>}
           </div>
         </div>
       ) : (
-        <div className="mx-auto flex max-w-3xl flex-col p-4">
+        <div className="mx-auto flex max-w-3xl flex-col p-4 pb-24">
           <div className="mb-3 flex items-center justify-between text-xs text-muted-foreground">
-            <span>{sc.name} · {pe.name}</span>
+            <span>{sc.name} · {cert ? "冷面考官" : pe.name}</span>
             <div className="flex gap-2">
-              <Button size="sm" variant="ghost" onClick={() => { speechSynthesis?.cancel(); setStarted(false); }}>
+              <Button size="sm" variant="ghost" disabled={evaluating} onClick={() => { generation.current += 1; activeRequest.current?.abort(); rec.current?.stop(); speechSynthesis?.cancel(); setBusy(false); setStarted(false); }}>
                 <RotateCcw className="h-3.5 w-3.5" /> 换场景
               </Button>
-              <Button size="sm" variant="outline" disabled={userTurns < 2 || busy || evaluating} onClick={finish}>
-                <Flag className="h-3.5 w-3.5" /> {evaluating ? "评估中…" : "结束并点评"}
+              <Button size="sm" variant="outline" disabled={userTurns < 2 || busy || evaluating || Boolean(evalRes)} onClick={finish}>
+                <Flag className="h-3.5 w-3.5" /> {evaluating ? "评估中…" : cert ? "结束并评分" : "结束并点评"}
               </Button>
             </div>
           </div>
@@ -243,7 +243,7 @@ function RoleplayPage() {
               </div>
             ))}
             {err && <div className="rounded border border-destructive/40 bg-destructive/10 px-3 py-2 text-sm text-destructive">{err}</div>}
-            {evalRes && <EvalCard r={evalRes} />}
+            {evalRes && <><EvalCard r={evalRes} /><div className="flex flex-wrap gap-2 border-t pt-4"><Button asChild><Link to="/certs" search={{ cert: cert?.id }}>查看认证成绩</Link></Button><Button variant="outline" asChild><Link to="/english-coach">改进商务表达</Link></Button><Button variant="outline" asChild><Link to="/quote-check">检查报价与合同</Link></Button></div></>}
             <div ref={end} />
           </div>
           {!evalRes && (
@@ -252,12 +252,13 @@ function RoleplayPage() {
                 size="icon"
                 className={`h-12 w-12 shrink-0 rounded-full ${listening ? "animate-pulse bg-destructive hover:bg-destructive" : ""}`}
                 onClick={toggleMic}
-                disabled={!srOk || busy}
+                disabled={!srOk || busy || evaluating}
                 aria-label="按下说话"
               >
                 {listening ? <MicOff className="h-5 w-5" /> : <Mic className="h-5 w-5" />}
               </Button>
               <Textarea
+                disabled={evaluating}
                 value={input}
                 onChange={(e) => setInput(e.target.value)}
                 onKeyDown={(e) => {
@@ -270,7 +271,7 @@ function RoleplayPage() {
                 className="min-h-[48px] resize-none"
                 rows={1}
               />
-              <Button size="icon" className="h-12 w-12 shrink-0" onClick={() => send(input)} disabled={busy || !input.trim()}>
+              <Button aria-label="发送英文回复" size="icon" className="h-12 w-12 shrink-0" onClick={() => send(input)} disabled={busy || evaluating || !input.trim()}>
                 <Send className="h-4 w-4" />
               </Button>
             </div>
