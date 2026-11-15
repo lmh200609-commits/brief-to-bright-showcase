@@ -3,7 +3,7 @@ import { ArrowUp, ArrowDown, CheckCircle2, XCircle } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { QUESTION_TYPES, isCorrect, type Question, type QuizAnswer } from "@/lib/assessment";
 
-export function QuestionCard({ question: q, index, answer, reveal, onAnswer }: { question: Question; index: number; answer?: QuizAnswer; reveal: boolean; onAnswer: (answer: QuizAnswer) => void }) {
+export function QuestionCard({ question: q, index, answer, reveal, onAnswer }: { question: Question; index: number; answer: QuizAnswer | undefined; reveal: boolean; onAnswer: (answer: QuizAnswer) => void }) {
   const [order, setOrder] = useState(q.options.map((_, i) => i));
   const answered = answer !== undefined;
   function move(index: number, direction: number) {

@@ -38,7 +38,7 @@ function RoleplayPage() {
   const { cert } = Route.useSearch();
   return <RoleplaySession key={cert ?? "practice"} certId={cert} />;
 }
-function RoleplaySession({ certId }: { certId?: CertId }) {
+function RoleplaySession({ certId }: { certId: CertId | undefined }) {
   const cert = getCert(certId);
   const { state, update } = useAppState();
   const [sc, setSc] = useState<typeof SCENARIOS[number]>(SCENARIOS.find((s) => s.id === cert?.scenario) ?? SCENARIOS[1]);

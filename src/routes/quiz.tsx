@@ -32,7 +32,7 @@ function QuizPage() {
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
   const [submitted, setSubmitted] = useState(false);
-  const autoKey = useRef<number>();
+  const autoKey = useRef<number | undefined>(undefined);
   const requestLock = useRef(false);
   const scope = useRef(0);
   useEffect(() => { scope.current += 1; setSel(ch ?? cert?.chapters[0] ?? 1); setQs(null); setAnswers({}); setSubmitted(false); }, [ch, certId]);

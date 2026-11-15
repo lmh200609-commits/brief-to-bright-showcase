@@ -20,7 +20,7 @@ export const englishResultSchema = z.object({
 }).strict();
 export type ReviewResult = z.infer<typeof reviewResultSchema>;
 export type EnglishResult = z.infer<typeof englishResultSchema>;
-export type ToolDraft = { fields: string[]; scenario: string; result?: ReviewResult | EnglishResult; reviewedSource?: string };
+export type ToolDraft = { fields: string[]; scenario: string; result?: ReviewResult | EnglishResult | undefined; reviewedSource?: string };
 
 export const TOOL_SAMPLES: Record<ToolKind, string[]> = {
   quote: ["Subject: Quotation for ST-20 stainless steel bottles\nDear Alex,\n1,000 pcs ST-20, 500 ml, USD 5.00/pc. Total USD 5,000. FOB Ningbo, Incoterms 2020. Payment: T/T 30% deposit, 70% before shipment. Packing: 50 pcs/carton.\nWe can offer 10% off for your order. Please confirm today.\nBest regards, Demo Sales\n（教学示例：交期、有效期与折扣交换条件故意缺失。）"],

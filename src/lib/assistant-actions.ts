@@ -13,15 +13,17 @@ const PATHS = ["/", "/learn", "/tutor", "/roleplay", "/quiz", "/toolkit", "/cert
 export type NavTarget =
   | { to: typeof PATHS[number] }
   | { to: "/learn/$id"; params: { id: string } }
-  | { to: "/roleplay"; search: { sc?: string; pe?: string; go: number } }
+  | { to: "/roleplay"; search: { sc?: string | undefined; pe?: string | undefined; go: number } }
   | { to: "/quiz"; search: { ch: number; go: number } }
   | { to: "/certs"; search: { cert: string } };
 
 /** Map an assistant action to a router navigation target (null = no navigation). */
 export function navTargetFor(a: AssistantAction, now = Date.now()): NavTarget | null {
   switch (a.type) {
-    case "navigate":
-      return PATHS.find((path) => path === a.path) ? { to: PATHS.find((path) => path === a.path) ?? "/" } : null;
+    case "navigate": {
+      const path = PATHS.find((path) => path === a.path);
+      return path ? { to: path } : null;
+    }
     case "openChapter":
       return a.id >= 1 && a.id <= 41 ? { to: "/learn/$id", params: { id: String(a.id) } } : null;
     case "startRoleplay":
