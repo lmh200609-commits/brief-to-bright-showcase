@@ -10,6 +10,7 @@ import { jsonAi } from "@/lib/ai-client";
 import { useAppState } from "@/lib/store";
 import { getChapter } from "@/lib/textbook";
 import { TOOL_CONFIG, TOOL_SAMPLES, toolSource, reviewResultSchema, englishResultSchema, type ToolKind, type ToolDraft, type ReviewResult, type EnglishResult } from "@/lib/trade-tools";
+import { runPendingTask, usePendingTask } from "@/lib/pending-task";
 
 const STATUS = { pass: "一致", missing: "缺失", mismatch: "不一致", review: "待复核" };
 const SEVERITY = { high: "高风险", medium: "待补充", low: "建议" };
@@ -18,7 +19,7 @@ export function TradeTool({ kind }: { kind: ToolKind }) {
   const { state, update } = useAppState();
   const config = TOOL_CONFIG[kind];
   const draft: ToolDraft = state.toolDrafts[kind] ?? { fields: config.fields.map(() => ""), scenario: "邮件" };
-  const [busy, setBusy] = useState(false);
+  const busy = usePendingTask(`trade:${kind}`);
   const [error, setError] = useState("");
   const source = toolSource(draft.fields, kind);
   const stale = Boolean(draft.result && source !== draft.reviewedSource);
@@ -27,13 +28,14 @@ export function TradeTool({ kind }: { kind: ToolKind }) {
   function save(next: ToolDraft) { update((s) => ({ ...s, toolDrafts: { ...s.toolDrafts, [kind]: next } })); }
   async function run() {
     if (busy) return;
-    setBusy(true); setError("");
+    setError("");
     try {
-      const result = await jsonAi<unknown>({ mode: config.mode, submission: source, scenario: draft.scenario, profile: state.profile ?? undefined, context: config.chapters.map((id) => getChapter(id)?.body ?? "").join("\n\n").slice(0, 24000) });
-      const parsed = kind === "english" ? englishResultSchema.parse(result) : reviewResultSchema.parse(result);
-      save({ ...draft, result: parsed, reviewedSource: source });
+      await runPendingTask(`trade:${kind}`, async () => {
+        const result = await jsonAi<unknown>({ mode: config.mode, submission: source, scenario: draft.scenario, profile: state.profile ?? undefined, context: config.chapters.map((id) => getChapter(id)?.body ?? "").join("\n\n").slice(0, 24000) });
+        const parsed = kind === "english" ? englishResultSchema.parse(result) : reviewResultSchema.parse(result);
+        update((s) => ({ ...s, toolDrafts: { ...s.toolDrafts, [kind]: { ...(s.toolDrafts[kind] ?? draft), result: parsed, reviewedSource: source } } }));
+      });
     } catch (e) { setError(e instanceof Error ? e.message : "暂时无法完成，请重试"); }
-    finally { setBusy(false); }
   }
   async function copy(text: string) {
     try { await navigator.clipboard.writeText(text); toast.success("已复制"); } catch { toast.error("无法复制，请选中文字复制"); }

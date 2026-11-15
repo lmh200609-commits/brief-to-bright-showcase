@@ -8,6 +8,10 @@ import { PageHeader } from "@/components/AppShell";
 import { streamAi, jsonAi, type ChatMsg } from "@/lib/ai-client";
 import { useAppState } from "@/lib/store";
 import { SCENARIOS, PERSONAS, getCert, certIdSchema, type CertId } from "@/lib/training";
+import { publishRoleplaySession } from "@/lib/roleplay-session";
+import { createBrowserVoice, type VoiceProvider } from "@/lib/voice/provider";
+import { createPageVoice } from "@/lib/voice/media";
+import { runPendingTask } from "@/lib/pending-task";
 
 export const Route = createFileRoute("/roleplay")({
   validateSearch: z.object({ sc: z.string().optional(), pe: z.string().optional(), go: z.number().optional(), cert: certIdSchema.optional() }),
@@ -32,8 +36,6 @@ type Eval = {
   better_lines: { original: string; better: string }[];
 };
 
-type SR = { start: () => void; stop: () => void; lang: string; interimResults: boolean; continuous: boolean; onresult: (e: { results: ArrayLike<ArrayLike<{ transcript: string }> & { isFinal: boolean }> }) => void; onend: () => void; onerror: () => void };
-
 function RoleplayPage() {
   const { cert } = Route.useSearch();
   return <RoleplaySession key={cert ?? "practice"} certId={cert} />;
@@ -53,22 +55,32 @@ function RoleplaySession({ certId }: { certId: CertId | undefined }) {
   const [evalRes, setEvalRes] = useState<Eval | null>(null);
   const [evaluating, setEvaluating] = useState(false);
   const [srOk, setSrOk] = useState(true);
-  const rec = useRef<SR | null>(null);
+  const voice = useRef<VoiceProvider | null>(null);
+  const sendLatest = useRef<(text: string) => void>(() => {});
   const search = Route.useSearch();
-  const pendingStart = useRef(false);
+  const pendingStart = useRef<number | undefined>(undefined);
+  const consumedStart = useRef<number | undefined>(undefined);
   const generation = useRef(0);
   const activeRequest = useRef<AbortController | null>(null);
-  useEffect(() => () => { generation.current += 1; activeRequest.current?.abort(); rec.current?.stop(); if (typeof speechSynthesis !== "undefined") speechSynthesis.cancel(); }, []);
+  useEffect(() => () => { generation.current += 1; activeRequest.current?.abort(); voice.current?.stopListening(); voice.current?.stopSpeaking(); }, []);
+  useEffect(() => {
+    publishRoleplaySession({ scenario: sc.id, persona: pe.id, cert: certId, phase: evalRes ? "finished" : evaluating ? "evaluating" : started ? "talking" : "idle", busy, messages: msgs });
+  }, [sc, pe, certId, evalRes, evaluating, started, busy, msgs]);
+  useEffect(() => () => publishRoleplaySession(null), []);
   useEffect(() => {
     const a = SCENARIOS.find((x) => x.id === search.sc);
     const b = PERSONAS.find((x) => x.id === search.pe);
     if (a && !cert) setSc(a);
     if (b) setPe(b);
-    if (search.go) { generation.current += 1; activeRequest.current?.abort(); setBusy(false); pendingStart.current = true; }
+    if (search.go && search.go !== consumedStart.current) pendingStart.current = search.go;
   }, [search.sc, search.pe, search.go]);
   useEffect(() => {
-    if (pendingStart.current) {
-      pendingStart.current = false;
+    const expectedScenario = cert?.scenario ?? SCENARIOS.find((s) => s.id === search.sc)?.id ?? sc.id;
+    const expectedPersona = PERSONAS.find((p) => p.id === search.pe)?.id ?? pe.id;
+    if (pendingStart.current && sc.id === expectedScenario && pe.id === expectedPersona) {
+      consumedStart.current = pendingStart.current;
+      pendingStart.current = undefined;
+      generation.current += 1; activeRequest.current?.abort();
       start();
     }
   });
@@ -77,19 +89,13 @@ function RoleplaySession({ certId }: { certId: CertId | undefined }) {
     end.current?.scrollIntoView({ block: "end" });
   }, [msgs, evalRes]);
   useEffect(() => {
-    const w = window as unknown as { SpeechRecognition?: new () => SR; webkitSpeechRecognition?: new () => SR };
-    setSrOk(!!(w.SpeechRecognition || w.webkitSpeechRecognition));
+    voice.current = createPageVoice(createBrowserVoice("en-US"));
+    setSrOk(voice.current.supported);
+    return () => { voice.current?.stopListening(); voice.current?.stopSpeaking(); };
   }, []);
 
   function speak(text: string) {
-    if (!tts || typeof speechSynthesis === "undefined") return;
-    speechSynthesis.cancel();
-    const u = new SpeechSynthesisUtterance(text);
-    u.lang = "en-US";
-    u.rate = 0.95;
-    const v = speechSynthesis.getVoices().find((v) => v.lang.startsWith("en") && /Google|Samantha|Daniel/.test(v.name));
-    if (v) u.voice = v;
-    speechSynthesis.speak(u);
+    if (tts) voice.current?.speak(text);
   }
 
   async function turn(history: ChatMsg[]) {
@@ -113,6 +119,7 @@ function RoleplaySession({ certId }: { certId: CertId | undefined }) {
   }
 
   function start() {
+    voice.current?.stopListening(); voice.current?.stopSpeaking(); setListening(false);
     setStarted(true);
     setEvalRes(null);
     setMsgs([]);
@@ -124,45 +131,33 @@ function RoleplaySession({ certId }: { certId: CertId | undefined }) {
     setInput("");
     turn([...msgs, { role: "user", content: text.trim() }]);
   }
+  sendLatest.current = send;
 
   function toggleMic() {
     if (listening) {
-      rec.current?.stop();
+      voice.current?.stopListening(); setListening(false);
       return;
     }
-    const w = window as unknown as { SpeechRecognition?: new () => SR; webkitSpeechRecognition?: new () => SR };
-    const C = w.SpeechRecognition || w.webkitSpeechRecognition;
-    if (!C) return;
-    speechSynthesis?.cancel();
-    const r = new C();
-    r.lang = "en-US";
-    r.interimResults = true;
-    r.continuous = false;
+    if (!voice.current?.supported) return;
     let finalText = "";
-    r.onresult = (e) => {
-      let t = "";
-      for (let i = 0; i < e.results.length; i++) t += e.results[i]?.[0]?.transcript ?? "";
-      finalText = t;
-      setInput(t);
-    };
-    r.onend = () => {
-      setListening(false);
-      if (finalText.trim()) send(finalText);
-    };
-    r.onerror = () => setListening(false);
-    rec.current = r;
     setListening(true);
-    r.start();
+    voice.current.listen((text, final) => { if (final) finalText = text; setInput(text); }, () => {
+      setListening(false);
+      if (finalText.trim()) sendLatest.current(finalText);
+    }, (message) => { setListening(false); setErr(message); });
   }
 
   async function finish() {
-    speechSynthesis?.cancel();
+    voice.current?.stopListening(); voice.current?.stopSpeaking(); setListening(false);
     setEvaluating(true);
     setErr("");
     try {
-      const r = await jsonAi<Eval>({ mode: "evaluate", messages: msgs, scenario: sc.name, examiner: Boolean(cert), cert: cert?.id });
+      const r = await runPendingTask(`roleplay-grade:${certId ?? "practice"}:${sc.id}`, async () => {
+        const result = await jsonAi<Eval>({ mode: "evaluate", messages: msgs, scenario: sc.name, examiner: Boolean(cert), cert: cert?.id });
+        update((s) => cert ? ({ ...s, assessmentScores: { ...s.assessmentScores, [cert.id]: { ...s.assessmentScores[cert.id], roleplay: result.overall } } }) : ({ ...s, roleplayScores: { ...s.roleplayScores, [sc.id]: Math.max(s.roleplayScores[sc.id] ?? 0, result.overall) } }));
+        return result;
+      });
       setEvalRes(r);
-      update((s) => cert ? ({ ...s, assessmentScores: { ...s.assessmentScores, [cert.id]: { ...s.assessmentScores[cert.id], roleplay: r.overall } } }) : ({ ...s, roleplayScores: { ...s.roleplayScores, [sc.id]: Math.max(s.roleplayScores[sc.id] ?? 0, r.overall) } }));
     } catch (e) {
       setErr((e as Error).message);
     } finally {
@@ -176,7 +171,7 @@ function RoleplaySession({ certId }: { certId: CertId | undefined }) {
     <div>
       <PageHeader kicker={cert ? "CERTIFICATION ROLE-PLAY" : "VOICE ROLE-PLAY"} title={cert ? `${cert.name} · 场景考核` : "外贸客户扮演器"}>
         {cert && <Button variant="outline" size="sm" asChild><Link to="/certs" search={{ cert: cert.id }}>返回认证</Link></Button>}
-        <Button variant="outline" size="sm" onClick={() => { setTts(!tts); speechSynthesis?.cancel(); }}>
+        <Button variant="outline" size="sm" onClick={() => { setTts(!tts); voice.current?.stopSpeaking(); }}>
           {tts ? <Volume2 className="h-4 w-4" /> : <VolumeX className="h-4 w-4" />} 朗读{tts ? "开" : "关"}
         </Button>
       </PageHeader>
@@ -220,7 +215,7 @@ function RoleplaySession({ certId }: { certId: CertId | undefined }) {
           <div className="mb-3 flex items-center justify-between text-xs text-muted-foreground">
             <span>{sc.name} · {cert ? "冷面考官" : pe.name}</span>
             <div className="flex gap-2">
-              <Button size="sm" variant="ghost" disabled={evaluating} onClick={() => { generation.current += 1; activeRequest.current?.abort(); rec.current?.stop(); speechSynthesis?.cancel(); setBusy(false); setStarted(false); }}>
+              <Button size="sm" variant="ghost" disabled={evaluating} onClick={() => { generation.current += 1; activeRequest.current?.abort(); voice.current?.stopListening(); voice.current?.stopSpeaking(); setListening(false); setBusy(false); setStarted(false); }}>
                 <RotateCcw className="h-3.5 w-3.5" /> 换场景
               </Button>
               <Button size="sm" variant="outline" disabled={userTurns < 2 || busy || evaluating || Boolean(evalRes)} onClick={finish}>

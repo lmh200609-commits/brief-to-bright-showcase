@@ -9,7 +9,11 @@ import { jsonAi, type ChatMsg } from "@/lib/ai-client";
 import { useAppState, CERTS, certScores } from "@/lib/store";
 import { chapters, checklist } from "@/lib/textbook";
 import { navTargetFor, checklistKey, type AssistantAction } from "@/lib/assistant-actions";
-import { createBrowserVoice, type VoiceProvider } from "@/lib/voice/provider";
+import { createBrowserVoice } from "@/lib/voice/provider";
+import { createVoiceSession, type VoiceSession, type VoiceSessionState } from "@/lib/voice/session";
+import { readQuizSession, useQuizSession, preserveCurrentQuiz, quizSessionContext } from "@/lib/quiz-session";
+import { readRoleplaySession, preserveCurrentRoleplay, roleplaySessionContext } from "@/lib/roleplay-session";
+import { subscribePageVoice } from "@/lib/voice/media";
 
 const chapterList = chapters.map((c) => `${c.id}.${c.title}`).join("；");
 const checklistText = checklist.map((g, gi) => `组${gi + 1}「${g.title}」：` + g.items.map((it, ii) => `${ii + 1})${it.slice(0, 24)}`).join(" ")).join("\n");
@@ -23,21 +27,25 @@ export function VoiceAssistant() {
   const [msgs, setMsgs] = useState<ChatMsg[]>([]);
   const [input, setInput] = useState("");
   const [interim, setInterim] = useState("");
-  const [listening, setListening] = useState(false);
   const [busy, setBusy] = useState(false);
   const [muted, setMuted] = useState(false);
-  const [handsFree, setHandsFree] = useState(false);
-  const live = useRef({ open, busy, muted, handsFree });
-  live.current = { open, busy, muted, handsFree };
+  const [voiceState, setVoiceState] = useState<VoiceSessionState>({ continuous: false, listening: false, speaking: false, error: "" });
+  const { continuous: handsFree, listening } = voiceState;
+  const live = useRef({ open, busy, muted });
+  live.current = { open, busy, muted };
   const sendCurrent = useRef<(text: string) => Promise<void>>(async () => {});
-  const listenCurrent = useRef<() => void>(() => {});
-  const voice = useRef<VoiceProvider | null>(null);
+  const session = useRef<VoiceSession | null>(null);
+  const messages = useRef<ChatMsg[]>([]);
+  messages.current = msgs;
+  const quiz = useQuizSession();
   const end = useRef<HTMLDivElement>(null);
   const [srOk, setSrOk] = useState(true);
   useEffect(() => {
-    voice.current = createBrowserVoice();
-    setSrOk(voice.current.supported);
-    return () => { voice.current?.stopListening(); voice.current?.stopSpeaking(); };
+    const provider = createBrowserVoice();
+    setSrOk(provider.supported);
+    session.current = createVoiceSession(provider, { onState: setVoiceState, onTranscript: setInterim, onUtterance: (text) => { void sendCurrent.current(text); } });
+    const unsubscribe = subscribePageVoice((active) => session.current?.setPageMedia(active));
+    return () => { unsubscribe(); session.current?.dispose(); session.current = null; };
   }, []);
   useEffect(() => {
     end.current?.scrollIntoView({ block: "end" });
@@ -54,60 +62,57 @@ export function VoiceAssistant() {
 检查表：\n${checklistText}`.slice(0, 13000);
   }, [state, path]);
 
-  function run(actions: AssistantAction[]) {
+  function run(actions: AssistantAction[], request: string) {
+    let navigation: ReturnType<typeof navTargetFor> = null;
+    let preserved: "quiz" | "roleplay" | null = null;
     for (const a of actions || []) {
       if (a.type === "toggleChecklist") {
         const k = checklistKey(checklist, a.group, a.item);
         if (k) update((s) => ({ ...s, checklist: { ...s.checklist, [k]: a.checked ?? !s.checklist[k] } }));
       }
+      const currentQuiz = readQuizSession();
+      if ((a.type === "startQuiz" && preserveCurrentQuiz(currentQuiz, a.chapter, request)) || (a.type === "navigate" && a.path === "/quiz" && currentQuiz && (currentQuiz.phase === "loading" || currentQuiz.phase === "ready"))) {
+        preserved = "quiz";
+        continue;
+      }
+      const roleplay = readRoleplaySession();
+      if ((a.type === "startRoleplay" && preserveCurrentRoleplay(roleplay, a.scenario, a.persona, request)) || (a.type === "navigate" && a.path === "/roleplay" && roleplay && roleplay.phase !== "idle")) {
+        preserved = "roleplay";
+        continue;
+      }
       const t = navTargetFor(a);
-      if (t) void navigate(t);
+      if (t) navigation = t;
     }
+    if (navigation) void navigate(navigation);
+    return preserved;
   }
 
   async function send(text: string) {
     const q = text.trim();
     if (!q || live.current.busy) return;
     live.current.busy = true;
+    session.current?.beginRequest();
     setInput("");
     setInterim("");
-    const next: ChatMsg[] = [...msgs.slice(-18), { role: "user", content: q }];
+    const next: ChatMsg[] = [...messages.current.slice(-18), { role: "user", content: q }];
     setMsgs(next);
     setBusy(true);
     try {
-      const r = await jsonAi<{ reply: string; actions: AssistantAction[] }>({ mode: "assistant", messages: next, context: ctx, profile: state.profile ?? undefined });
-      setMsgs([...next, { role: "assistant", content: r.reply }]);
-      run(r.actions);
-      if (live.current.open && !live.current.muted) voice.current?.speak(r.reply, () => { if (live.current.open && live.current.handsFree) listenCurrent.current(); });
-      else if (live.current.open && live.current.handsFree) setTimeout(() => listenCurrent.current(), 300);
+      const r = await jsonAi<{ reply: string; actions: AssistantAction[] }>({ mode: "assistant", messages: next, context: `${ctx}\n${quizSessionContext(readQuizSession())}\n${roleplaySessionContext(readRoleplaySession())}`, profile: state.profile ?? undefined });
+      const preserved = run(r.actions, q);
+      const reply = preserved === "roleplay" ? "当前陪练对话与点评已保留，不重新开始。" : preserved === "quiz" ? readQuizSession()?.phase === "loading" ? "测验还在出题中，当前请求已保留，不会重复生成。" : "当前测验已保留，我们继续做现有题目，不重新出题。" : r.reply;
+      setMsgs([...next, { role: "assistant", content: reply }]);
+      session.current?.completeRequest(reply, !live.current.muted);
     } catch (e) {
       setMsgs([...next, { role: "assistant", content: `⚠️ ${(e as Error).message}` }]);
+      session.current?.completeRequest();
     } finally {
       setBusy(false);
       live.current.busy = false;
     }
   }
 
-  function listen() {
-    const v = voice.current;
-    if (!v?.supported || !live.current.open || live.current.busy) return;
-    if (listening) return v.stopListening();
-    setListening(true);
-    let last = "";
-    v.listen(
-      (t, fin) => {
-        last = t;
-        setInterim(t);
-        if (fin) setInterim(t);
-      },
-      () => {
-        setListening(false);
-        if (last.trim() && live.current.open) void sendCurrent.current(last);
-      },
-    );
-  }
   sendCurrent.current = send;
-  listenCurrent.current = listen;
 
   if (!open)
     return (
@@ -116,13 +121,15 @@ export function VoiceAssistant() {
       <Button
         size="icon"
         aria-label="打开语音助手"
+        aria-pressed={handsFree}
         {...floating.handleProps}
         onClick={() => { if (!floating.consumeDrag()) setOpen(true); }}
         className={`grid h-11 w-11 touch-none select-none place-items-center rounded-full bg-primary text-primary-foreground shadow-lg ring-2 ring-primary/20 ${floating.dragging ? "cursor-grabbing" : "cursor-grab"}`}
       >
-        <AudioLines className="h-5 w-5" />
+        <AudioLines className={`h-5 w-5 ${listening ? "animate-pulse" : ""}`} />
+        {handsFree && <span className="absolute right-0 top-0 h-2.5 w-2.5 rounded-full border border-card bg-success" />}
       </Button>
-        </TooltipTrigger><TooltipContent side="right">打开语音助手 · 可拖动</TooltipContent></Tooltip></TooltipProvider>
+        </TooltipTrigger><TooltipContent side="right">{handsFree ? "连续对话中 · 打开语音助手" : "打开语音助手 · 可拖动"}</TooltipContent></Tooltip></TooltipProvider>
       </div>
     );
 
@@ -138,12 +145,12 @@ export function VoiceAssistant() {
         </TooltipTrigger><TooltipContent>拖动标题栏移动</TooltipContent></Tooltip>
         <div className="flex shrink-0 items-center gap-1">
           <Tooltip><TooltipTrigger asChild>
-          <Button size="icon" variant="ghost" aria-label={muted ? "开启朗读" : "静音"} onClick={() => { setMuted(!muted); voice.current?.stopSpeaking(); }} className="h-7 w-7 hover:bg-navy-foreground/10 hover:text-navy-foreground">
+          <Button size="icon" variant="ghost" aria-label={muted ? "开启朗读" : "静音"} onClick={() => { live.current.muted = !muted; setMuted(!muted); if (!muted) session.current?.mute(); }} className="h-7 w-7 hover:bg-navy-foreground/10 hover:text-navy-foreground">
             {muted ? <VolumeX className="h-4 w-4" /> : <Volume2 className="h-4 w-4" />}
           </Button>
           </TooltipTrigger><TooltipContent>{muted ? "开启朗读" : "静音"}</TooltipContent></Tooltip>
           <Tooltip><TooltipTrigger asChild>
-          <Button size="icon" variant="ghost" aria-label="收起语音助手" onClick={() => { live.current.open = false; setOpen(false); setHandsFree(false); voice.current?.stopSpeaking(); voice.current?.stopListening(); }} className="h-7 w-7 hover:bg-navy-foreground/10 hover:text-navy-foreground">
+          <Button size="icon" variant="ghost" aria-label="收起语音助手" onClick={() => { live.current.open = false; setOpen(false); }} className="h-7 w-7 hover:bg-navy-foreground/10 hover:text-navy-foreground">
             <Minus className="h-4 w-4" />
           </Button>
           </TooltipTrigger><TooltipContent>收起语音助手</TooltipContent></Tooltip>
@@ -166,14 +173,16 @@ export function VoiceAssistant() {
         ))}
         {interim && listening && <div className="ml-auto w-fit max-w-[85%] rounded-lg border border-dashed px-3 py-1.5 text-muted-foreground">{interim}</div>}
         {busy && <Loader2 className="h-4 w-4 animate-spin text-primary" />}
+        {voiceState.error && <p role="alert" className="text-xs text-destructive">{voiceState.error}</p>}
         <div ref={end} />
       </div>
       <label className="flex shrink-0 items-center gap-2 border-t px-3 py-1.5 text-xs text-muted-foreground">
-        <input type="checkbox" checked={handsFree} onChange={(e) => setHandsFree(e.target.checked)} />
+        <input type="checkbox" aria-label="连续对话" checked={handsFree} disabled={!srOk} onChange={(e) => session.current?.setContinuous(e.target.checked)} />
         连续对话
+        <span role="status" className="ml-auto">{busy ? "思考中" : voiceState.speaking ? "回答中" : listening ? "聆听中" : quiz?.phase === "loading" ? "出题中" : handsFree ? "等待说话" : ""}</span>
       </label>
       <form className="flex shrink-0 gap-1.5 border-t p-2" onSubmit={(e) => { e.preventDefault(); void send(input); }}>
-        <Button type="button" size="icon" className="shrink-0" variant={listening ? "destructive" : "default"} onClick={listen} disabled={!srOk || busy} aria-label={listening ? "停止收音" : "开始说话"}>
+        <Button type="button" size="icon" className="shrink-0" variant={listening ? "destructive" : "default"} onClick={() => session.current?.toggleListening()} disabled={!srOk || busy} aria-label={listening ? "停止收音" : "开始说话"}>
           {listening ? <MicOff className="h-4 w-4" /> : <Mic className="h-4 w-4" />}
         </Button>
         <Input className="min-w-0" value={input} onChange={(e) => setInput(e.target.value)} placeholder={srOk ? "说话或打字…" : "请打字…"} aria-label="对语音助手说" />
