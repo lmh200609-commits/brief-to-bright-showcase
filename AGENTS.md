@@ -19,4 +19,7 @@
 - The three dedicated trade-tool routes share src/components/TradeTool.tsx; drafts and source-stamped reports persist across navigation and cannot be transferred as current results after edits.
 - Floating assistant placement uses src/hooks/use-floating-panel.ts with separate expanded/collapsed positions and viewport clamping; pointer and keyboard movement stay independent of voice and AI behavior.
 - Voice session lifecycle lives in src/lib/voice/session.ts independently of panel visibility; silence resumes listening, final transcripts execute once, and disabling continuous mode cancels pending listening.
+- Page voice uses src/lib/voice/media.ts to borrow audio devices without disabling continuous mode; idle page cleanup cannot cancel assistant speech.
 - The quiz page publishes its live phase and answer-free questions through src/lib/quiz-session.ts; assistant navigation preserves an existing or loading quiz unless a fresh set is explicitly requested.
+- Roleplay publishes current scenario, persona, phase and transcript through src/lib/roleplay-session.ts; repeated continuation preserves the current session and automatic starts wait for selected settings.
+- User-started checks and grading share keyed pending promises in src/lib/pending-task.ts across page revisits; deduplication never alters previously completed results.

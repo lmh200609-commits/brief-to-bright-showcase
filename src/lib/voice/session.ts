@@ -12,6 +12,7 @@ export function createVoiceSession(provider: VoiceProvider, callbacks: Callbacks
   let state: VoiceSessionState = { continuous: false, listening: false, speaking: false, error: "" };
   let busy = false;
   let mediaBusy = false;
+  let pendingReply: { reply: string | undefined; audible: boolean } | undefined;
   let disposed = false;
   let recognition = 0;
   let speech = 0;
@@ -69,13 +70,31 @@ export function createVoiceSession(provider: VoiceProvider, callbacks: Callbacks
       },
     );
   }
+  function completeRequest(reply?: string, audible = true) {
+    busy = false;
+    if (disposed) return;
+    if (mediaBusy) { pendingReply = { reply, audible }; return; }
+    if (reply && audible) {
+      stopListening();
+      const current = ++speech;
+      emit({ speaking: true });
+      provider.speak(reply, () => {
+        if (disposed || current !== speech) return;
+        speech += 1;
+        emit({ speaking: false });
+        resume();
+      });
+    } else resume();
+  }
 
   return {
     getState: () => state,
     setPageMedia(active: boolean) {
       mediaBusy = active;
       if (active) { clearTimer(); stopListening(); stopSpeaking(); callbacks.onTranscript(""); }
-      else resume();
+      else if (pendingReply) {
+        const reply = pendingReply; pendingReply = undefined; completeRequest(reply.reply, reply.audible);
+      } else resume();
     },
     setContinuous(enabled: boolean) {
       emit({ continuous: enabled && provider.supported, error: "" });
@@ -90,25 +109,12 @@ export function createVoiceSession(provider: VoiceProvider, callbacks: Callbacks
     },
     beginRequest() {
       busy = true;
+      pendingReply = undefined;
       clearTimer(); stopListening(); stopSpeaking();
       callbacks.onTranscript("");
     },
-    completeRequest(reply?: string, audible = true) {
-      busy = false;
-      if (disposed) return;
-      if (reply && audible) {
-        stopListening();
-        const current = ++speech;
-        emit({ speaking: true });
-        provider.speak(reply, () => {
-          if (disposed || current !== speech) return;
-          speech += 1;
-          emit({ speaking: false });
-          resume();
-        });
-      } else resume();
-    },
-    mute() { stopSpeaking(); resume(); },
+    completeRequest,
+    mute() { if (pendingReply) pendingReply.audible = false; stopSpeaking(); resume(); },
     dispose() {
       disposed = true;
       clearTimer(); stopListening(); stopSpeaking();

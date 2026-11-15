@@ -18,6 +18,7 @@ export function createPageVoice(provider: VoiceProvider): VoiceProvider {
   let token = 0;
   function stop() {
     token += 1;
+    if (!release) return;
     provider.stopListening(); provider.stopSpeaking();
     release?.(); release = undefined;
   }

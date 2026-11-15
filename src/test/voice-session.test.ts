@@ -64,4 +64,20 @@ describe("continuous voice session", () => {
     expect(t.provider.listen).toHaveBeenCalledTimes(1);
     expect(t.session.getState()).toMatchObject({ continuous: false, listening: false, error: "权限未开启" }); t.session.dispose();
   });
+  it("keeps continuous mode selected while the roleplay microphone is in use", () => {
+    const t = setup(); t.session.setContinuous(true); vi.advanceTimersByTime(400);
+    t.session.setPageMedia(true); vi.advanceTimersByTime(2000);
+    expect(t.session.getState()).toMatchObject({ continuous: true, listening: false });
+    expect(t.provider.listen).toHaveBeenCalledTimes(1);
+    t.session.setPageMedia(false); vi.advanceTimersByTime(400);
+    expect(t.provider.listen).toHaveBeenCalledTimes(2); t.session.dispose();
+  });
+  it("waits for page narration instead of canceling it with an assistant reply", () => {
+    const t = setup(); t.session.setContinuous(true); t.session.beginRequest(); t.session.setPageMedia(true);
+    t.session.completeRequest("已开启陪练");
+    expect(t.provider.speak).not.toHaveBeenCalled();
+    t.session.setPageMedia(false); expect(t.provider.speak).toHaveBeenCalledTimes(1);
+    t.speakEnd(); vi.advanceTimersByTime(400);
+    expect(t.provider.listen).toHaveBeenCalledTimes(1); t.session.dispose();
+  });
 });
