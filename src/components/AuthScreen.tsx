@@ -32,10 +32,10 @@ export function AuthScreen() {
   }
   return (
     <div className="relative grid min-h-screen lg:grid-cols-[1.3fr_1fr]">
-      <div className="absolute inset-0 lg:relative">
+      <div className="absolute inset-0">
         <img src={harbor} alt="黄昏中的集装箱港口" width={1920} height={1088} className="h-full w-full object-cover" />
-        <div className="absolute inset-0 bg-gradient-to-t from-sidebar/90 via-sidebar/30 to-transparent" />
-        <div className="absolute inset-x-0 bottom-0 hidden p-12 text-sidebar-foreground lg:block">
+        <div className="absolute inset-0 bg-gradient-to-t from-sidebar/90 via-sidebar/30 to-transparent lg:bg-gradient-to-r lg:from-sidebar/80 lg:via-sidebar/20 lg:to-sidebar/50" />
+        <div className="absolute bottom-0 left-0 hidden max-w-[56%] p-12 text-sidebar-foreground lg:block">
           <div className="text-xs font-semibold tracking-[0.3em] text-sidebar-primary">TRADE ACADEMY</div>
           <h1 className="mt-3 font-display text-4xl font-bold leading-tight">从 0 到 1，<br />系统掌握外贸全流程</h1>
           <p className="mt-3 max-w-md text-sm opacity-80">8 篇 41 章教材，AI 导师、英文客户陪练与能力认证，陪你接住第一笔订单。</p>
@@ -46,8 +46,8 @@ export function AuthScreen() {
           </div>
         </div>
       </div>
-      <div className="relative flex items-center justify-center px-4 py-10 lg:bg-background">
-      <form onSubmit={submit} className="w-full max-w-sm space-y-4 rounded-lg border bg-card/95 p-7 shadow-2xl backdrop-blur lg:border-0 lg:bg-transparent lg:shadow-none">
+      <div className="relative flex items-center justify-center px-4 py-10 lg:col-start-2">
+      <form onSubmit={submit} className="w-full max-w-sm space-y-4 rounded-lg border bg-card/75 p-7 shadow-2xl backdrop-blur-md">
         <div className="flex items-center gap-2">
           <span className="grid h-9 w-9 place-items-center rounded bg-primary text-primary-foreground"><Anchor className="h-5 w-5" /></span>
           <div><div className="font-display text-xl font-bold">外贸学院</div><div className="text-xs text-muted-foreground">{mode === "login" ? "手机号登录" : "手机号注册"}</div></div>
