@@ -6,11 +6,10 @@ import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { PageHeader } from "@/components/AppShell";
-import { jsonAi } from "@/lib/ai-client";
 import { useAppState } from "@/lib/store";
-import { getChapter } from "@/lib/textbook";
-import { TOOL_CONFIG, TOOL_SAMPLES, toolSource, reviewResultSchema, englishResultSchema, type ToolKind, type ToolDraft, type ReviewResult, type EnglishResult } from "@/lib/trade-tools";
-import { runPendingTask, usePendingTask } from "@/lib/pending-task";
+import { TOOL_CONFIG, TOOL_SAMPLES, toolSource, type ToolKind, type ToolDraft, type ReviewResult, type EnglishResult } from "@/lib/trade-tools";
+import { usePendingTask } from "@/lib/pending-task";
+import { analyzeTradeTool } from "@/lib/run-trade-tool";
 
 const STATUS = { pass: "一致", missing: "缺失", mismatch: "不一致", review: "待复核" };
 const SEVERITY = { high: "高风险", medium: "待补充", low: "建议" };
@@ -30,11 +29,8 @@ export function TradeTool({ kind }: { kind: ToolKind }) {
     if (busy) return;
     setError("");
     try {
-      await runPendingTask(`trade:${kind}`, async () => {
-        const result = await jsonAi<unknown>({ mode: config.mode, submission: source, scenario: draft.scenario, profile: state.profile ?? undefined, context: config.chapters.map((id) => getChapter(id)?.body ?? "").join("\n\n").slice(0, 24000) });
-        const parsed = kind === "english" ? englishResultSchema.parse(result) : reviewResultSchema.parse(result);
-        update((s) => ({ ...s, toolDrafts: { ...s.toolDrafts, [kind]: { ...(s.toolDrafts[kind] ?? draft), result: parsed, reviewedSource: source } } }));
-      });
+      const analyzed = await analyzeTradeTool(kind, draft, state.profile);
+      update((s) => ({ ...s, toolDrafts: { ...s.toolDrafts, [kind]: { ...(s.toolDrafts[kind] ?? draft), ...analyzed } } }));
     } catch (e) { setError(e instanceof Error ? e.message : "暂时无法完成，请重试"); }
   }
   async function copy(text: string) {

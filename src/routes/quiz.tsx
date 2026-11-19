@@ -10,8 +10,9 @@ import { jsonAi } from "@/lib/ai-client";
 import { chapters, getChapter } from "@/lib/textbook";
 import { useAppState } from "@/lib/store";
 import { getCert, certIdSchema, chapterPractice } from "@/lib/training";
-import { quizResultSchema, validQuestions, quizScore, type Question, type QuizAnswer } from "@/lib/assessment";
+import { quizResultSchema, validQuestions, quizScore, isCorrect, type Question, type QuizAnswer } from "@/lib/assessment";
 import { publishQuizSession } from "@/lib/quiz-session";
+import { registerAssistantPage, validateSpokenAnswer } from "@/lib/assistant-page";
 
 export const Route = createFileRoute("/quiz")({
   validateSearch: z.object({ ch: z.number().int().min(1).max(41).optional(), go: z.number().optional(), cert: certIdSchema.optional() }),
@@ -39,8 +40,8 @@ function QuizPage() {
   const queuedStart = useRef<number | undefined>(undefined);
   const selectedScope = useRef(`${ch ?? cert?.chapters[0] ?? 1}:${certId ?? "practice"}`);
   useEffect(() => {
-    publishQuizSession({ chapter: sel, title: cert?.name ?? getChapter(sel)?.title ?? "", phase: loading ? "loading" : qs ? "ready" : error ? "error" : "idle", questions: (qs ?? []).map(({ type, question, options }) => ({ type, question, options })), answered: Object.keys(answers).map(Number), error });
-  }, [sel, qs, answers, loading, error, certId]);
+    publishQuizSession({ chapter: sel, title: cert?.name ?? getChapter(sel)?.title ?? "", phase: loading ? "loading" : qs ? "ready" : error ? "error" : "idle", questions: (qs ?? []).map(({ type, question, options }) => ({ type, question, options })), answered: Object.keys(answers).map(Number), error, certification: Boolean(cert), submitted });
+  }, [sel, qs, answers, loading, error, certId, submitted]);
   useEffect(() => () => { publishQuizSession(null); }, []);
   useEffect(() => {
     const next = `${ch ?? cert?.chapters[0] ?? 1}:${certId ?? "practice"}`;
@@ -82,6 +83,22 @@ function QuizPage() {
     const next = { ...answers, [i]: answer }; setAnswers(next);
     if (!cert && Object.keys(next).length === qs.length) { storeScore(next); setSubmitted(true); }
   }
+  useEffect(() => registerAssistantPage((command) => {
+    if (command.type !== "answerQuiz" && command.type !== "submitQuiz") return "当前是测验页面，请先打开客户陪练。";
+    if (loading || !qs) return "题目尚未准备好，请等待出题完成，不会重复生成。";
+    if (submitted) return `本次测验已经完成，成绩为${score}分，不重复提交。`;
+    if (command.type === "submitQuiz") {
+      if (!complete) return `还有${qs.length - Object.keys(answers).length}题未答，暂不能交卷。`;
+      storeScore(answers); setSubmitted(true);
+      return `已交卷，成绩为${score}分，已保存。`;
+    }
+    const i = command.question - 1;
+    const q = qs[i];
+    if (!q || !validateSpokenAnswer(q, command.answer)) return "题号或选项不明确，请说出题号和选项；排序题请给出全部步骤顺序。";
+    if (answers[i] !== undefined) return `第${command.question}题已经作答，不重复提交。`;
+    pick(i, command.answer);
+    return cert ? `已记录第${command.question}题选择，交卷后公布评分。` : `已提交第${command.question}题，${isCorrect(q, command.answer) ? "回答正确" : "回答不正确"}。${q.explanation}`;
+  }));
   return <div>
     <PageHeader kicker={cert ? "CERTIFICATION EXAM" : "CHAPTER QUIZ"} title={cert ? `${cert.name} · 知识考核` : "章节测验"}>
       {cert && <Button variant="outline" size="sm" asChild><Link to="/certs" search={{ cert: cert.id }}><Award />返回认证</Link></Button>}

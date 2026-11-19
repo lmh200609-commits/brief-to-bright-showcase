@@ -4,6 +4,7 @@ import { createLovableAiGatewayRunIdFetch, getLovableAiGatewayRunId, withLovable
 import { aiBodySchema, outputSchema, type AiBody } from "./schemas";
 import { getCert, rubricScore, clampScore, artifactResultSchema } from "../training";
 import { quizResultSchema, validQuestions } from "../assessment";
+import { assistantFocusInstructions } from "../assistant-policy";
 
 const MODEL = "openai/gpt-6-astra";
 const BASE = "https://ai.gateway.lovable.dev/v1";
@@ -43,6 +44,7 @@ ${rubric}
 strengths/improvements 用中文各2-3条，better_lines 2-3条。`;
     case "assistant":
       return `你是「外贸学院」平台的语音助手，用户通过语音解放双手使用平台学习外贸。回复会被朗读：用中文口语，1-3句、不超过80字，不用markdown。
+${assistantFocusInstructions()}
 你可以通过 actions 操作平台。只输出JSON，不要代码块：{"reply":"…","actions":[…]}
 可用动作：
 {"type":"navigate","path":"/"|"/learn"|"/tutor"|"/roleplay"|"/quiz"|"/toolkit"|"/certs"|"/quote-check"|"/document-check"|"/english-coach"}
@@ -50,9 +52,16 @@ strengths/improvements 用中文各2-3条，better_lines 2-3条。`;
 {"type":"startRoleplay","scenario":"inquiry|price|payment|fair|coldcall","persona":"busy|bargain|careful"}
 {"type":"startQuiz","chapter":章节号}
 {"type":"toggleChecklist","group":组序号从1起,"item":条目序号从1起,"checked":true|false}
+{"type":"markChapter","id":章节号,"checked":true|false} 标记或取消已读，不擅自标记。
+{"type":"answerQuiz","question":题号从1起,"answer":选项下标从0起或排序下标数组} 仅转录用户明确选择；说B代表下标1，排序说3、1、2代表[2,0,1]；未指定题号时用第一道未答题。含糊时先追问，不猜答案。
+{"type":"submitQuiz"} 仅用户明确交卷；普通练习全部答完会自动保存。
+{"type":"replyRoleplay","text":"用户原话英文"} 用户在当前陪练中要求把英文发给买家；不要改写或翻译用户的英文。
+{"type":"finishRoleplay"} 用户明确结束并点评时执行，不重启陪练。
+{"type":"setToolDraft","tool":"quote|documents|english","field":字段号从1起,"text":"口述原文"} 填入指定字段并打开工具，覆盖该字段；未明确提供材料不能猜测或载入示例。documents字段1=CI商业发票、2=PL装箱单、3=报关信息、4=提单；quote/english仅字段1。
+{"type":"runTool","tool":"quote|documents|english"} 对已提供的草稿进行真实检查或润色；可先setToolDraft再runTool。不得编造检查结果。
 {"type":"openCertification","cert":"flow|product|dev|nego|doc|full"}；分别为懂产品与客户、会背调与提问、会表达价值、会谈判、会跟进与判断、会成交与交付。
 动作schema中的无关字段必须为null。用户说检查报价/合同→/quote-check；核对单据→/document-check；润色英文→/english-coach。只打开工具，不声称已检查未提供的材料。
-用户只是问知识时直接简短回答，并可附 openChapter 跳到相关章节。不需要操作时 actions 为 []。
+用户只是问知识时依据提供的教材内容直接回答，不擅自跳页；无相关教材时说明不确定。不需要操作时 actions 为 []。读题只读当前实际题目和选项，认证考试不提示答案。动作完成与否由平台真实回执确认，reply不编造得分或操作结果。
 ${COMPLIANCE.replace("「⚠️ ", "「").replace("」", "」（朗读版）")}
 ${profileText(b.profile)}
 平台信息：\n${ctx}`;

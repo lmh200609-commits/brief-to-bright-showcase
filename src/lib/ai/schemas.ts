@@ -20,9 +20,11 @@ export const evaluationSchema = z.object({
   better_lines: z.array(z.object({ original: z.string(), better: z.string() }).strict()),
 }).strict();
 const actionSchema = z.object({
-  type: z.enum(["navigate", "openChapter", "startRoleplay", "startQuiz", "toggleChecklist", "openCertification"]),
+  type: z.enum(["navigate", "openChapter", "startRoleplay", "startQuiz", "toggleChecklist", "openCertification", "markChapter", "answerQuiz", "submitQuiz", "replyRoleplay", "finishRoleplay", "setToolDraft", "runTool"]),
   path: z.string().nullable(), id: z.number().nullable(), scenario: z.string().nullable(), persona: z.string().nullable(),
   chapter: z.number().nullable(), group: z.number().nullable(), item: z.number().nullable(), checked: z.boolean().nullable(), cert: z.string().nullable(),
+  question: z.number().int().nullable(), answer: z.union([z.number().int(), z.array(z.number().int())]).nullable(),
+  text: z.string().max(16000).nullable(), tool: z.enum(["quote", "documents", "english"]).nullable(), field: z.number().int().nullable(),
 }).strict();
 const assistantSchema = z.object({ reply: z.string(), actions: z.array(actionSchema) }).strict();
 export function outputSchema(mode: AiBody["mode"]): z.ZodType<unknown> | undefined {

@@ -24,3 +24,4 @@
 - The quiz page publishes its live phase and answer-free questions through src/lib/quiz-session.ts; assistant navigation preserves an existing or loading quiz unless a fresh set is explicitly requested.
 - Roleplay publishes current scenario, persona, phase and transcript through src/lib/roleplay-session.ts; repeated continuation preserves the current session and automatic starts wait for selected settings.
 - User-started checks and grading share keyed pending promises in src/lib/pending-task.ts across page revisits; deduplication never alters previously completed results.
+- Assistant focus instructions are shared by voice and text; page commands register with src/lib/assistant-page.ts and invoke actual quiz/roleplay handlers, while trade analysis uses src/lib/run-trade-tool.ts for identical validation and deduplication from voice and manual controls.

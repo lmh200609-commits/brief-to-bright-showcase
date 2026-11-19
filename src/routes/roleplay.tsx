@@ -12,6 +12,7 @@ import { publishRoleplaySession } from "@/lib/roleplay-session";
 import { createBrowserVoice, type VoiceProvider } from "@/lib/voice/provider";
 import { createPageVoice } from "@/lib/voice/media";
 import { runPendingTask } from "@/lib/pending-task";
+import { registerAssistantPage } from "@/lib/assistant-page";
 
 export const Route = createFileRoute("/roleplay")({
   validateSearch: z.object({ sc: z.string().optional(), pe: z.string().optional(), go: z.number().optional(), cert: certIdSchema.optional() }),
@@ -148,6 +149,9 @@ function RoleplaySession({ certId }: { certId: CertId | undefined }) {
   }
 
   async function finish() {
+    if (busy || evaluating) return "买家回复或点评仍在进行中，请稍等，不重复请求。";
+    if (evalRes) return `已有点评，成绩为${evalRes.overall}分，不重复评分。`;
+    if (!started || msgs.filter((m) => m.role === "user").length < 2) return "请先完成至少两轮英文回复，再结束点评。";
     voice.current?.stopListening(); voice.current?.stopSpeaking(); setListening(false);
     setEvaluating(true);
     setErr("");
@@ -158,12 +162,24 @@ function RoleplaySession({ certId }: { certId: CertId | undefined }) {
         return result;
       });
       setEvalRes(r);
+      return `陪练点评已完成，成绩${r.overall}分。改进建议：${r.improvements.join("；")}`;
     } catch (e) {
       setErr((e as Error).message);
+      return "点评暂未完成，请稍后重试，当前对话已保留。";
     } finally {
       setEvaluating(false);
     }
   }
+
+  useEffect(() => registerAssistantPage((command) => {
+    if (command.type === "finishRoleplay") return finish();
+    if (command.type !== "replyRoleplay") return "当前是客户陪练，请先打开测验。";
+    if (!started || evalRes) return "当前没有进行中的陪练，不会重新启动。";
+    if (busy || evaluating) return "买家正在回复或评分，请稍等，不重复发送。";
+    if (!command.text.trim()) return "请提供要发给买家的英文原话。";
+    send(command.text);
+    return "你的英文原话已发送给买家，回复将在陪练页面显示并朗读。";
+  }));
 
   const userTurns = msgs.filter((m) => m.role === "user").length;
 

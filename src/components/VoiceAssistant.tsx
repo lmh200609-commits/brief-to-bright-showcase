@@ -7,11 +7,14 @@ import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/comp
 import { useFloatingPanel } from "@/hooks/use-floating-panel";
 import { jsonAi, type ChatMsg } from "@/lib/ai-client";
 import { useAppState, CERTS, certScores } from "@/lib/store";
-import { chapters, checklist } from "@/lib/textbook";
+import { chapters, checklist, getChapter } from "@/lib/textbook";
 import { navTargetFor, checklistKey, type AssistantAction } from "@/lib/assistant-actions";
 import { useDoubaoVoice } from "@/hooks/use-doubao-voice";
 import { readQuizSession, useQuizSession, preserveCurrentQuiz, quizSessionContext } from "@/lib/quiz-session";
 import { readRoleplaySession, preserveCurrentRoleplay, roleplaySessionContext } from "@/lib/roleplay-session";
+import { executePageCommand } from "@/lib/assistant-page";
+import { TOOL_CONFIG, toolSource, type ToolDraft, type ToolKind } from "@/lib/trade-tools";
+import { analyzeTradeTool } from "@/lib/run-trade-tool";
 
 const chapterList = chapters.map((c) => `${c.id}.${c.title}`).join("；");
 const checklistText = checklist.map((g, gi) => `组${gi + 1}「${g.title}」：` + g.items.map((it, ii) => `${ii + 1})${it.slice(0, 24)}`).join(" ")).join("\n");
@@ -45,8 +48,16 @@ export function VoiceAssistant() {
 检查表：\n${checklistText}`.slice(0, 13000);
   }, [state, path]);
 
+  function learningContext() {
+    const chapterId = Number(path.match(/^\/learn\/(\d+)$/)?.[1]);
+    const chapter = getChapter(chapterId);
+    const activeTool: ToolKind | undefined = path === "/quote-check" ? "quote" : path === "/document-check" ? "documents" : path === "/english-coach" ? "english" : undefined;
+    const draft = activeTool ? state.toolDrafts[activeTool] : undefined;
+    return `${ctx}\n${quizSessionContext(readQuizSession())}\n${roleplaySessionContext(readRoleplaySession())}\n${chapter ? `当前教材《${chapter.title}》：${chapter.body.slice(0, 6500)}` : ""}\n${draft && activeTool ? `当前工具=${activeTool}，材料=${toolSource(draft.fields, activeTool).slice(0, 3000)}，结果=${JSON.stringify(draft.result)?.slice(0, 3000) ?? "未分析"}；当前材料与分析来源是否一致=${toolSource(draft.fields, activeTool) === draft.reviewedSource}` : ""}`;
+  }
+
   const voice = useDoubaoVoice({
-    context: () => `${ctx}\n${quizSessionContext(readQuizSession())}\n${roleplaySessionContext(readRoleplaySession())}`,
+    context: learningContext,
     onUser: (text) => setMsgs((prev) => [...prev.slice(-18), { role: "user", content: text }]),
     onReply: (text) => setMsgs((prev) => [...prev.slice(-18), { role: "assistant", content: text }]),
     onTool: (text) => send(text, true),
@@ -55,10 +66,44 @@ export function VoiceAssistant() {
   const { continuous: handsFree, listening } = voiceState;
   useEffect(() => { end.current?.scrollIntoView({ block: "end" }); }, [msgs]);
 
-  function run(actions: AssistantAction[], request: string) {
+  async function run(actions: AssistantAction[], request: string) {
     let navigation: ReturnType<typeof navTargetFor> = null;
     let preserved: "quiz" | "roleplay" | null = null;
+    const receipts: string[] = [];
+    const drafts = { ...state.toolDrafts };
+    const toolPaths = { quote: "/quote-check", documents: "/document-check", english: "/english-coach" } as const;
     for (const a of actions || []) {
+      if (a.type === "answerQuiz" || a.type === "submitQuiz" || a.type === "replyRoleplay" || a.type === "finishRoleplay") {
+        receipts.push(await executePageCommand(a));
+        continue;
+      }
+      if (a.type === "markChapter") {
+        if (!getChapter(a.id) || typeof a.checked !== "boolean") { receipts.push("章节或已读状态不明确，未修改。"); continue; }
+        update((s) => ({ ...s, readChapters: a.checked ? [...new Set([...s.readChapters, a.id])] : s.readChapters.filter((id) => id !== a.id) }));
+        receipts.push(`第${a.id}章${a.checked ? "已标记读完" : "已取消已读"}。`);
+        continue;
+      }
+      if (a.type === "setToolDraft" || a.type === "runTool") {
+        const config = TOOL_CONFIG[a.tool];
+        if (!config) { receipts.push("工具不存在，未执行。"); continue; }
+        const draft: ToolDraft = drafts[a.tool] ?? { fields: config.fields.map(() => ""), scenario: "邮件" };
+        if (a.type === "setToolDraft") {
+          if (!Number.isInteger(a.field) || a.field < 1 || a.field > config.fields.length || !a.text?.trim() || a.text.length > (a.tool === "documents" ? 5500 : 16000)) { receipts.push("材料或字段不明确，未覆盖草稿。"); continue; }
+          const fields = [...draft.fields]; fields[a.field - 1] = a.text;
+          drafts[a.tool] = { ...draft, fields };
+          update((s) => ({ ...s, toolDrafts: { ...s.toolDrafts, [a.tool]: drafts[a.tool] } }));
+          receipts.push(`已将口述原文填入${config.fields[a.field - 1]}，尚未分析。`);
+        } else {
+          try {
+            await navigate({ to: toolPaths[a.tool] });
+            const analyzed = await analyzeTradeTool(a.tool, draft, state.profile);
+            update((s) => ({ ...s, toolDrafts: { ...s.toolDrafts, [a.tool]: { ...(s.toolDrafts[a.tool] ?? draft), ...analyzed } } }));
+            receipts.push("polished" in analyzed.result ? `润色已完成：${analyzed.result.polished}` : `检查已完成：${analyzed.result.summary}；主要风险：${analyzed.result.issues.slice(0, 3).map((i) => `${i.field}：${i.suggestion}`).join("；") || "未发现明确冲突，专业事项仍需复核"}`);
+          } catch (e) { receipts.push(e instanceof Error ? e.message : "分析未完成，材料已保留。"); }
+        }
+        navigation = { to: toolPaths[a.tool] };
+        continue;
+      }
       if (a.type === "toggleChecklist") {
         const k = checklistKey(checklist, a.group, a.item);
         if (k) update((s) => ({ ...s, checklist: { ...s.checklist, [k]: a.checked ?? !s.checklist[k] } }));
@@ -76,8 +121,8 @@ export function VoiceAssistant() {
       const t = navTargetFor(a);
       if (t) navigation = t;
     }
-    if (navigation) void navigate(navigation);
-    return preserved;
+    if (navigation) await navigate(navigation);
+    return { preserved, receipts };
   }
 
   async function send(text: string, tool = false): Promise<string> {
@@ -89,9 +134,9 @@ export function VoiceAssistant() {
     if (!tool) setMsgs(next);
     setBusy(true);
     try {
-      const r = await jsonAi<{ reply: string; actions: AssistantAction[] }>({ mode: "assistant", messages: next, context: `${ctx}\n${quizSessionContext(readQuizSession())}\n${roleplaySessionContext(readRoleplaySession())}`, profile: state.profile ?? undefined });
-      const preserved = run(r.actions, q);
-      const reply = preserved === "roleplay" ? "当前陪练对话与点评已保留，不重新开始。" : preserved === "quiz" ? readQuizSession()?.phase === "loading" ? "测验还在出题中，当前请求已保留，不会重复生成。" : "当前测验已保留，我们继续做现有题目，不重新出题。" : r.reply;
+      const r = await jsonAi<{ reply: string; actions: AssistantAction[] }>({ mode: "assistant", messages: next, context: learningContext().slice(0, 60000), profile: state.profile ?? undefined });
+      const { preserved, receipts } = await run(r.actions, q);
+      const reply = receipts.length ? receipts.join("\n").slice(0, 2400) : preserved === "roleplay" ? "当前陪练对话与点评已保留，不重新开始。" : preserved === "quiz" ? readQuizSession()?.phase === "loading" ? "测验还在出题中，当前请求已保留，不会重复生成。" : "当前测验已保留，我们继续做现有题目，不重新出题。" : r.reply;
       if (!tool) { setMsgs([...next, { role: "assistant", content: reply }]); if (!live.current.muted) voice.say(reply); }
       return reply;
     } catch (e) {
@@ -150,7 +195,7 @@ export function VoiceAssistant() {
       <div className="min-h-0 flex-1 space-y-2 overflow-y-auto p-2.5 text-sm">
         {msgs.length === 0 && (
           <div className="space-y-2 text-muted-foreground">
-            {["打开第23章", "打开报价与合同检查", "我要核对单据", "打开商务英语教练", "去会谈判认证"].map((s) => (
+            {["讲讲当前章节的重点", "把当前章节标记读完", "读第一道未答题和选项", "结束当前陪练并点评", "打开商务英语教练"].map((s) => (
               <Button variant="outline" key={s} onClick={() => send(s)} className="h-auto w-full justify-start whitespace-normal px-2 py-1.5 text-left text-xs">
                 {s}
               </Button>

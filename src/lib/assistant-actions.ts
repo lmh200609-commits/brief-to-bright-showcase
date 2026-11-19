@@ -1,6 +1,12 @@
 import { getCert } from "./training";
+import type { PageCommand } from "./assistant-page";
+import type { ToolKind } from "./trade-tools";
 
 export type AssistantAction =
+  | PageCommand
+  | { type: "markChapter"; id: number; checked: boolean }
+  | { type: "setToolDraft"; tool: ToolKind; field: number; text: string }
+  | { type: "runTool"; tool: ToolKind }
   | { type: "navigate"; path: string }
   | { type: "openChapter"; id: number }
   | { type: "startRoleplay"; scenario?: string; persona?: string }
@@ -34,6 +40,7 @@ export function navTargetFor(a: AssistantAction, now = Date.now()): NavTarget | 
       return { to: "/toolkit" };
     case "openCertification":
       return getCert(a.cert) ? { to: "/certs", search: { cert: a.cert } } : null;
+    default: return null;
   }
 }
 
