@@ -47,7 +47,7 @@ export function AuthScreen() {
         </div>
       </div>
       <div className="relative flex items-center justify-center px-4 py-10 lg:col-start-2">
-      <form onSubmit={submit} className="w-full max-w-sm space-y-4 rounded-lg border bg-card/45 p-7 shadow-2xl backdrop-blur-md">
+      <form onSubmit={submit} className="w-full max-w-sm space-y-4 rounded-lg border bg-card/25 p-7 shadow-2xl backdrop-blur-md">
         <div className="flex items-center gap-2">
           <span className="grid h-9 w-9 place-items-center rounded bg-primary text-primary-foreground"><Anchor className="h-5 w-5" /></span>
           <div><div className="font-display text-xl font-bold">外贸学院</div><div className="text-xs text-muted-foreground">{mode === "login" ? "手机号登录" : "手机号注册"}</div></div>
