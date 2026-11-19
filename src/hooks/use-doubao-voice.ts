@@ -23,7 +23,7 @@ export function useDoubaoVoice(options: Options) {
     let audio: AudioContext | undefined;
     let socket: WebSocket | undefined;
     const sources = new Set<AudioBufferSourceNode>();
-    let closed = false, ready = false, nextAudio = 0, reply = "", userText = "";
+    let closed = false, ready = false, nextAudio = 0, reply = "", userText = "", turnPending = false;
     const seenCalls = new Set<string>();
     const seenUsers = new Set<string>();
     let queuedSay: string | undefined;
@@ -66,15 +66,17 @@ export function useDoubaoVoice(options: Options) {
         if (event.type === "app.error") { fail(event.message ?? "豆包语音暂时不可用。"); return; }
         if (event.type === "session.created") { ready = true; micState(); return; }
         if (event.type === "session.closed") { fail("豆包语音会话已结束，请重新开启。"); return; }
-        if (event.type.endsWith("input_audio_transcription.started")) { userText = ""; clearPlayback(); setState((s) => ({ ...s, speaking: false })); }
+        if (event.type.endsWith("input_audio_transcription.started")) { userText = ""; turnPending = true; clearPlayback(); setState((s) => ({ ...s, speaking: false })); }
         if (event.type.endsWith("input_audio_transcription.delta")) { userText = event.text ?? (userText + (event.delta ?? "")); setInterim(userText); }
         if (event.type.endsWith("input_audio_transcription.completed")) {
           const text = event.transcript ?? event.text ?? userText;
           const id = event.item_id;
           if (id && seenUsers.has(id)) return;
           if (id) seenUsers.add(id);
-          if (text.trim()) callbacks.current.onUser(text.trim()); setInterim(""); userText = "";
+          if (text.trim()) { callbacks.current.onUser(text.trim()); turnPending = false; } setInterim(""); userText = "";
         }
+        // Doubao may skip the "completed" transcript event; show the finished sentence once the reply starts.
+        if (userText.trim() && (event.type === "response.output_text.delta" || event.type === "response.output_audio.started" || event.type === "response.function_call_arguments.done")) { callbacks.current.onUser(userText.trim()); setInterim(""); userText = ""; turnPending = false; }
         if (event.type === "response.output_text.delta") reply += event.delta ?? event.text ?? "";
         if (event.type === "response.output_text.done") { const text = event.text ?? reply; if (text.trim()) callbacks.current.onReply(text); reply = ""; }
         if (event.type === "response.function_call_arguments.done") {
@@ -83,7 +85,7 @@ export function useDoubaoVoice(options: Options) {
             seenCalls.add(item.call_id);
             void (async () => {
               let result: string;
-              try { const args = JSON.parse(item.arguments); if (typeof args.request !== "string" || args.request.length > 2000) throw new Error(); result = await callbacks.current.onTool(args.request); }
+              try { const args = JSON.parse(item.arguments); if (typeof args.request !== "string" || args.request.length > 2000) throw new Error(); if (turnPending) { turnPending = false; callbacks.current.onUser(args.request.trim()); } result = await callbacks.current.onTool(args.request); }
               catch { result = "操作未完成，请稍后重试。已有测验、陪练和成绩保持不变。"; }
               if (!closed) { send({ type: "tool.result", call_id: item.call_id, text: result.slice(0, 16000) }); controller.current?.context(); }
             })();
