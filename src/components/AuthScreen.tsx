@@ -31,10 +31,10 @@ export function AuthScreen() {
     }
   }
   return (
-    <div className="relative grid min-h-screen lg:grid-cols-[1.3fr_1fr]">
+    <div className="relative grid min-h-screen">
       <div className="absolute inset-0">
         <img src={harbor} alt="黄昏中的集装箱港口" width={1920} height={1088} className="h-full w-full object-cover" />
-        <div className="absolute inset-0 bg-gradient-to-t from-sidebar/90 via-sidebar/30 to-transparent lg:bg-gradient-to-r lg:from-sidebar/80 lg:via-sidebar/20 lg:to-sidebar/50" />
+        <div className="absolute inset-0 bg-gradient-to-t from-sidebar/90 via-sidebar/30 to-transparent lg:bg-sidebar/40" />
         <div className="absolute bottom-0 left-0 hidden max-w-[56%] p-12 text-sidebar-foreground lg:block">
           <div className="text-xs font-semibold tracking-[0.3em] text-sidebar-primary">TRADE ACADEMY</div>
           <h1 className="mt-3 font-display text-4xl font-bold leading-tight">从 0 到 1，<br />系统掌握外贸全流程</h1>
@@ -46,7 +46,7 @@ export function AuthScreen() {
           </div>
         </div>
       </div>
-      <div className="relative flex items-center justify-center px-4 py-10 lg:col-start-2">
+      <div className="relative flex items-center justify-center px-4 py-10">
       <form onSubmit={submit} className="w-full max-w-sm space-y-4 rounded-lg border bg-card/15 p-7 text-sidebar-foreground shadow-2xl backdrop-blur-md [&_.text-muted-foreground]:text-sidebar-foreground/75 [&_input]:bg-sidebar/30 [&_input]:text-sidebar-foreground [&_input]:placeholder:text-sidebar-foreground/50 border-sidebar-foreground/25">
         <div className="flex items-center gap-2">
           <span className="grid h-9 w-9 place-items-center rounded bg-primary text-primary-foreground"><Anchor className="h-5 w-5" /></span>
