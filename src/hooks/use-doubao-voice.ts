@@ -1,3 +1,4 @@
+import { supabase } from "@/integrations/supabase/client";
 import { useEffect, useRef, useState } from "react";
 import { DOUBAO_VOICE_PATH, pcm16 } from "@/lib/voice/doubao-protocol";
 import { subscribePageVoice } from "@/lib/voice/media";
@@ -54,7 +55,8 @@ export function useDoubaoVoice(options: Options) {
         const bytes = pcm16(e.data); let binary = ""; bytes.forEach((b) => { binary += String.fromCharCode(b); });
         send({ type: "input_audio_buffer.append", audio: btoa(binary) });
       };
-      socket = new WebSocket(`${location.protocol === "https:" ? "wss:" : "ws:"}//${location.host}${DOUBAO_VOICE_PATH}`);
+      const token = (await supabase.auth.getSession()).data.session?.access_token ?? "";
+      socket = new WebSocket(`${location.protocol === "https:" ? "wss:" : "ws:"}//${location.host}${DOUBAO_VOICE_PATH}?token=${encodeURIComponent(token)}`);
       socket.onopen = () => { if (closed) return; send({ type: "start", context: callbacks.current.context().slice(0, 18000) }); };
       socket.onerror = () => fail("豆包实时语音连接失败，请检查网络、服务权限或余额后重新开启。");
       socket.onclose = () => { if (!closed) fail("豆包实时语音连接已结束，请重新开启；当前题目和进度已保留。"); };

@@ -18,7 +18,9 @@ export function doubaoVoiceDev(): Plugin {
         const key = process.env["DOUBAO_VOICE_API_KEY"];
         const origin = request.headers.origin;
         const localRequest = new Request(`http://${request.headers.host}${request.url}`, { headers: origin ? { origin } : {} });
-        if (!key || !protocol.validVoiceOrigin(localRequest, true)) { socket.end("HTTP/1.1 403 Forbidden\r\nConnection: close\r\n\r\n"); return; }
+        const auth = await server.ssrLoadModule("/src/lib/auth.server.ts") as typeof import("./src/lib/auth.server");
+        const token = new URL(localRequest.url).searchParams.get("token");
+        if (!key || !protocol.validVoiceOrigin(localRequest, true) || !(await auth.verifyToken(token))) { socket.end("HTTP/1.1 403 Forbidden\r\nConnection: close\r\n\r\n"); return; }
         const upstream = new WebSocket(protocol.DOUBAO_VOICE_URL.replace("https:", "wss:"), { headers: { "X-Api-Key": key }, handshakeTimeout: 15000 });
         upstream.once("error", () => socket.destroy());
         upstream.once("open", () => {

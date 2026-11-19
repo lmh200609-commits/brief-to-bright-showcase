@@ -1,9 +1,13 @@
 import { Link, useRouterState } from "@tanstack/react-router";
-import { useState, type ReactNode } from "react";
+import { useEffect, useState, type ReactNode } from "react";
+import { AuthScreen } from "@/components/AuthScreen";
+import { useAuth } from "@/hooks/use-auth";
+import { bindUser } from "@/lib/store";
+import { supabase } from "@/integrations/supabase/client";
 import { VoiceAssistant } from "@/components/VoiceAssistant";
 import { Button } from "@/components/ui/button";
 import { Sheet, SheetContent, SheetTitle, SheetTrigger, SheetDescription } from "@/components/ui/sheet";
-import { Anchor, BookOpen, ClipboardCheck, GraduationCap, LayoutDashboard, Mic, MessagesSquare, Award, FileCheck2, Files, Languages, Menu } from "lucide-react";
+import { Anchor, BookOpen, ClipboardCheck, GraduationCap, LayoutDashboard, Mic, MessagesSquare, Award, FileCheck2, Files, Languages, Menu, LogOut, ShieldCheck } from "lucide-react";
 
 const NAV = [
   { to: "/", label: "学习驾驶舱", icon: LayoutDashboard },
@@ -21,6 +25,12 @@ const NAV = [
 export function AppShell({ children }: { children: ReactNode }) {
   const path = useRouterState({ select: (s) => s.location.pathname });
   const [menuOpen, setMenuOpen] = useState(false);
+  const { session, loading, isAdmin, phone, userId } = useAuth();
+  useEffect(() => { if (!loading) void bindUser(userId); }, [loading, userId]);
+  if (loading) return <div className="grid min-h-screen place-items-center text-sm text-muted-foreground">加载中…</div>;
+  if (!session) return <AuthScreen />;
+  const nav = isAdmin ? [...NAV, { to: "/admin", label: "学员管理", icon: ShieldCheck } as const] : NAV;
+  const signOut = async () => { await bindUser(null); await supabase.auth.signOut(); };
   return (
     <div className="flex min-h-screen">
       <aside className="sticky top-0 hidden h-screen w-60 shrink-0 flex-col bg-sidebar text-sidebar-foreground md:flex">
@@ -36,7 +46,7 @@ export function AppShell({ children }: { children: ReactNode }) {
           </div>
         </div>
         <nav className="flex-1 space-y-1 overflow-y-auto p-3">
-          {NAV.map((n) => {
+          {nav.map((n) => {
             const active = n.to === "/" ? path === "/" : path.startsWith(n.to);
             return (
               <Link
@@ -55,6 +65,10 @@ export function AppShell({ children }: { children: ReactNode }) {
         <div className="border-t border-sidebar-border p-4 text-[11px] leading-relaxed opacity-60">
           教材：《外贸从0到1：全流程体系化笔记》8篇41章
         </div>
+        <div className="flex items-center justify-between gap-2 border-t border-sidebar-border px-4 py-3 text-xs">
+          <span className="truncate">{phone || "已登录"}{isAdmin ? " · 管理员" : ""}</span>
+          <Button size="sm" variant="ghost" onClick={signOut} className="h-7 px-2 hover:bg-sidebar-accent hover:text-sidebar-foreground"><LogOut className="h-3.5 w-3.5" />退出</Button>
+        </div>
       </aside>
       <div className="flex min-w-0 flex-1 flex-col">
         <header className="flex items-center justify-between gap-3 border-b bg-sidebar px-4 py-3 text-sidebar-foreground md:hidden">
@@ -63,7 +77,8 @@ export function AppShell({ children }: { children: ReactNode }) {
             <SheetTrigger asChild><Button size="icon" variant="ghost" aria-label="打开全部页面" className="hover:bg-sidebar-accent hover:text-sidebar-foreground"><Menu /></Button></SheetTrigger>
             <SheetContent side="right" className="w-[min(320px,85vw)] overflow-y-auto bg-background">
               <SheetTitle>外贸学院</SheetTitle><SheetDescription className="sr-only">全部学习与实务页面</SheetDescription>
-              <nav className="mt-6 space-y-1">{NAV.map((n) => <Button asChild variant="ghost" key={n.to} className={`w-full justify-start ${n.to === "/" ? path === "/" ? "bg-accent" : "" : path.startsWith(n.to) ? "bg-accent" : ""}`}><Link to={n.to} onClick={() => setMenuOpen(false)}><n.icon />{n.label}</Link></Button>)}</nav>
+              <nav className="mt-6 space-y-1">{nav.map((n) => <Button asChild variant="ghost" key={n.to} className={`w-full justify-start ${n.to === "/" ? path === "/" ? "bg-accent" : "" : path.startsWith(n.to) ? "bg-accent" : ""}`}><Link to={n.to} onClick={() => setMenuOpen(false)}><n.icon />{n.label}</Link></Button>)}
+                <Button variant="ghost" className="w-full justify-start" onClick={signOut}><LogOut />退出登录（{phone}）</Button></nav>
             </SheetContent>
           </Sheet>
         </header>

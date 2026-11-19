@@ -64,6 +64,8 @@ export async function handleDoubaoRequest(request: Request) {
   if (new URL(request.url).pathname !== DOUBAO_VOICE_PATH) return new Response(null, { status: 404 });
   if (request.headers.get("upgrade")?.toLowerCase() !== "websocket") return Response.json({ error: "需要实时语音连接" }, { status: 426 });
   if (!validVoiceOrigin(request)) return new Response(null, { status: 403 });
+  const { verifyToken } = await import("../auth.server");
+  if (!(await verifyToken(new URL(request.url).searchParams.get("token")))) return new Response(null, { status: 401 });
   const key = process.env["DOUBAO_VOICE_API_KEY"];
   if (!key) return Response.json({ error: "豆包语音密钥尚未配置" }, { status: 503 });
   const upstream = await fetch(DOUBAO_VOICE_URL, { headers: { Upgrade: "websocket", "X-Api-Key": key } });

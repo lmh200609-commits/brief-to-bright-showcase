@@ -1,3 +1,12 @@
+import { supabase } from "@/integrations/supabase/client";
+
+async function headers() {
+  const { data } = await supabase.auth.getSession();
+  const h: Record<string, string> = { "Content-Type": "application/json" };
+  if (data.session) h["Authorization"] = `Bearer ${data.session.access_token}`;
+  return h;
+}
+
 export type ChatMsg = { role: "user" | "assistant"; content: string };
 
 export async function streamAi(
@@ -7,7 +16,7 @@ export async function streamAi(
 ): Promise<string> {
   const res = await fetch("/api/ai", {
     method: "POST",
-    headers: { "Content-Type": "application/json" },
+    headers: await headers(),
     body: JSON.stringify(body),
     signal: signal ?? null,
   });
@@ -31,7 +40,7 @@ export async function streamAi(
 export async function jsonAi<T>(body: Record<string, unknown>): Promise<T> {
   const res = await fetch("/api/ai", {
     method: "POST",
-    headers: { "Content-Type": "application/json" },
+    headers: await headers(),
     body: JSON.stringify(body),
   });
   const j = await res.json().catch(() => ({}));

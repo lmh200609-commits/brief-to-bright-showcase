@@ -5,6 +5,7 @@ import { aiBodySchema, outputSchema, type AiBody } from "./schemas";
 import { getCert, rubricScore, clampScore, artifactResultSchema } from "../training";
 import { quizResultSchema, validQuestions } from "../assessment";
 import { assistantFocusInstructions } from "../assistant-policy";
+import { bearer, verifyToken } from "../auth.server";
 import { deepseekErrorMessage, deepseekJson, deepseekKey, deepseekStream } from "./deepseek.server";
 
 const MODEL = "openai/gpt-6-astra";
@@ -112,6 +113,7 @@ function msgsFor(b: Body): ModelMessage[] {
 }
 
 export async function handleAi(request: Request): Promise<Response> {
+  if (!(await verifyToken(bearer(request)))) return Response.json({ error: "请先登录后再使用 AI 功能" }, { status: 401 });
   const dsKey = deepseekKey();
   const apiKey = process.env["LOVABLE_API_KEY"];
   if (!dsKey && !apiKey) return Response.json({ error: "AI 服务未配置" }, { status: 500 });

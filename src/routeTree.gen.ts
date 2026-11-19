@@ -10,6 +10,7 @@
 
 import { Route as rootRouteImport } from './routes/__root'
 import { Route as IndexRouteImport } from './routes/index'
+import { Route as AdminRouteImport } from './routes/admin'
 import { Route as CertsRouteImport } from './routes/certs'
 import { Route as DocumentCheckRouteImport } from './routes/document-check'
 import { Route as EnglishCoachRouteImport } from './routes/english-coach'
@@ -25,6 +26,11 @@ import { Route as LearnIdRouteImport } from './routes/learn.$id'
 const IndexRoute = IndexRouteImport.update({
   id: '/',
   path: '/',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const AdminRoute = AdminRouteImport.update({
+  id: '/admin',
+  path: '/admin',
   getParentRoute: () => rootRouteImport,
 } as any)
 const CertsRoute = CertsRouteImport.update({
@@ -85,6 +91,7 @@ const LearnIdRoute = LearnIdRouteImport.update({
 
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
+  '/admin': typeof AdminRoute
   '/certs': typeof CertsRoute
   '/document-check': typeof DocumentCheckRoute
   '/english-coach': typeof EnglishCoachRoute
@@ -99,6 +106,7 @@ export interface FileRoutesByFullPath {
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
+  '/admin': typeof AdminRoute
   '/certs': typeof CertsRoute
   '/document-check': typeof DocumentCheckRoute
   '/english-coach': typeof EnglishCoachRoute
@@ -114,6 +122,7 @@ export interface FileRoutesByTo {
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
   '/': typeof IndexRoute
+  '/admin': typeof AdminRoute
   '/certs': typeof CertsRoute
   '/document-check': typeof DocumentCheckRoute
   '/english-coach': typeof EnglishCoachRoute
@@ -130,6 +139,7 @@ export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
   fullPaths:
     | '/'
+    | '/admin'
     | '/certs'
     | '/document-check'
     | '/english-coach'
@@ -144,6 +154,7 @@ export interface FileRouteTypes {
   fileRoutesByTo: FileRoutesByTo
   to:
     | '/'
+    | '/admin'
     | '/certs'
     | '/document-check'
     | '/english-coach'
@@ -158,6 +169,7 @@ export interface FileRouteTypes {
   id:
     | '__root__'
     | '/'
+    | '/admin'
     | '/certs'
     | '/document-check'
     | '/english-coach'
@@ -173,6 +185,7 @@ export interface FileRouteTypes {
 }
 export interface RootRouteChildren {
   IndexRoute: typeof IndexRoute
+  AdminRoute: typeof AdminRoute
   CertsRoute: typeof CertsRoute
   DocumentCheckRoute: typeof DocumentCheckRoute
   EnglishCoachRoute: typeof EnglishCoachRoute
@@ -193,6 +206,13 @@ declare module '@tanstack/react-router' {
       path: '/'
       fullPath: '/'
       preLoaderRoute: typeof IndexRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/admin': {
+      id: '/admin'
+      path: '/admin'
+      fullPath: '/admin'
+      preLoaderRoute: typeof AdminRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/certs': {
@@ -277,6 +297,7 @@ declare module '@tanstack/react-router' {
 
 const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
+  AdminRoute: AdminRoute,
   CertsRoute: CertsRoute,
   DocumentCheckRoute: DocumentCheckRoute,
   EnglishCoachRoute: EnglishCoachRoute,
