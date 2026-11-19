@@ -5,6 +5,7 @@ import { aiBodySchema, outputSchema, type AiBody } from "./schemas";
 import { getCert, rubricScore, clampScore, artifactResultSchema } from "../training";
 import { quizResultSchema, validQuestions } from "../assessment";
 import { assistantFocusInstructions } from "../assistant-policy";
+import { deepseekErrorMessage, deepseekJson, deepseekKey, deepseekStream } from "./deepseek.server";
 
 const MODEL = "openai/gpt-6-astra";
 const BASE = "https://ai.gateway.lovable.dev/v1";
@@ -111,8 +112,9 @@ function msgsFor(b: Body): ModelMessage[] {
 }
 
 export async function handleAi(request: Request): Promise<Response> {
+  const dsKey = deepseekKey();
   const apiKey = process.env["LOVABLE_API_KEY"];
-  if (!apiKey) return Response.json({ error: "AI 服务未配置" }, { status: 500 });
+  if (!dsKey && !apiKey) return Response.json({ error: "AI 服务未配置" }, { status: 500 });
   let b: Body;
   try {
     b = aiBodySchema.parse(await request.json());
@@ -121,6 +123,7 @@ export async function handleAi(request: Request): Promise<Response> {
   } catch {
     return Response.json({ error: "请求格式错误" }, { status: 400 });
   }
+  if (dsKey) return handleDeepseek(request, b, dsKey);
   const runIdFetch = createLovableAiGatewayRunIdFetch(getLovableAiGatewayRunId(request));
   const provider = createOpenAI({
     baseURL: BASE,
@@ -168,9 +171,20 @@ export async function handleAi(request: Request): Promise<Response> {
       return Response.json({ error: msg }, { status });
     }
     try {
+      return withLovableAiGatewayRunIdHeader(Response.json(finalize(b, value)), runIdFetch);
+    } catch (e) {
+      return Response.json({ error: e instanceof InvalidQuiz ? "题目不完整，请重新出题" : "AI 返回格式异常，请重试" }, { status: 502 });
+    }
+  }
+  return withLovableAiGatewayRunIdHeader(result.toTextStreamResponse(), runIdFetch);
+}
+
+class InvalidQuiz extends Error {}
+
+function finalize(b: Body, value: unknown): unknown {
       if (b.mode === "quiz") {
         const quiz = quizResultSchema.parse(value);
-        if (!validQuestions(quiz.questions)) return Response.json({ error: "题目不完整，请重新出题" }, { status: 502 });
+        if (!validQuestions(quiz.questions)) throw new InvalidQuiz();
         value = quiz;
       }
       if (b.mode === "artifact") {
@@ -185,10 +199,22 @@ export async function handleAi(request: Request): Promise<Response> {
         const review = value as { score: number };
         value = { ...review, score: clampScore(review.score) };
       }
-      return withLovableAiGatewayRunIdHeader(Response.json(value), runIdFetch);
-    } catch {
-      return Response.json({ error: "AI 返回格式异常，请重试" }, { status: 502 });
+      return value;
+}
+
+async function handleDeepseek(request: Request, b: Body, key: string): Promise<Response> {
+  const schema = outputSchema(b.mode);
+  try {
+    if (!schema) return deepseekStream(key, systemFor(b), msgsFor(b), request.signal);
+    const r = await deepseekJson(key, systemFor(b), msgsFor(b), schema, request.signal);
+    if (!r.ok) return Response.json({ error: r.status === 502 ? "AI 返回格式异常，请重试" : deepseekErrorMessage(r.status) }, { status: r.status });
+    try {
+      return Response.json(finalize(b, r.value));
+    } catch (e) {
+      return Response.json({ error: e instanceof InvalidQuiz ? "题目不完整，请重新出题" : "AI 返回格式异常，请重试" }, { status: 502 });
     }
+  } catch {
+    if (request.signal.aborted) return Response.json({ error: "已停止" }, { status: 499 });
+    return Response.json({ error: "AI 暂时不可用，请稍后再试" }, { status: 502 });
   }
-  return withLovableAiGatewayRunIdHeader(result.toTextStreamResponse(), runIdFetch);
 }
