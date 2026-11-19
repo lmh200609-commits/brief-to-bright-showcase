@@ -8,6 +8,13 @@
       "when": 1795091585249,
       "tag": "0000_accounts_roles_records",
       "breakpoints": true
+    },
+    {
+      "idx": 1,
+      "version": "7",
+      "when": 1795092644371,
+      "tag": "0001_lock_down_definer_functions",
+      "breakpoints": true
     }
   ]
 }
