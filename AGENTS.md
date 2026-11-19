@@ -10,7 +10,7 @@
 <!-- LOVABLE:END -->
 # AGENTS
 - Textbook lives in src/content/textbook.md and is parsed at build time by src/lib/textbook.ts (chapters split on "## 第N章"); keep content edits in the markdown.
-- All AI calls go through the single server route /api/ai (src/lib/ai/ai.server.ts) with a `mode` switch; keeps prompts and keys server-side.
+- All AI calls go through the single server route /api/ai (src/lib/ai/ai.server.ts) with a `mode` switch; DeepSeek (src/lib/ai/deepseek.server.ts, DEEPSEEK_API_KEY) is used when its key is set, using json_object output validated by the same zod contracts; Lovable AI Gateway is the fallback.
 - Learner progress is stored in localStorage (src/lib/store.ts) — demo MVP, no login.
 - Voice assistant uses the persistent useDoubaoVoice controller with Doubao duplex speech through a same-origin server relay; platform tool calls use existing /api/ai assistant actions so navigation and exercise-preservation rules remain centralized. Other AI modes and roleplay narration remain unchanged.
 - Doubao credentials stay in server-only environment reads; preview uses a Vite WebSocket adapter and production dispatches the native Worker upgrade before SSR, keeping transport open across panel visibility and page navigation.

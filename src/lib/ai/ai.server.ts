@@ -124,6 +124,7 @@ export async function handleAi(request: Request): Promise<Response> {
     return Response.json({ error: "请求格式错误" }, { status: 400 });
   }
   if (dsKey) return handleDeepseek(request, b, dsKey);
+  if (!apiKey) return Response.json({ error: "AI 服务未配置" }, { status: 500 });
   const runIdFetch = createLovableAiGatewayRunIdFetch(getLovableAiGatewayRunId(request));
   const provider = createOpenAI({
     baseURL: BASE,
