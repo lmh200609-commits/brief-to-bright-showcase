@@ -53,8 +53,7 @@ export function VoiceAssistant() {
   });
   const voiceState = voice.state;
   const { continuous: handsFree, listening } = voiceState;
-  const interim = voice.interim;
-  useEffect(() => { end.current?.scrollIntoView({ block: "end" }); }, [msgs, interim]);
+  useEffect(() => { end.current?.scrollIntoView({ block: "end" }); }, [msgs]);
 
   function run(actions: AssistantAction[], request: string) {
     let navigation: ReturnType<typeof navTargetFor> = null;
@@ -163,7 +162,6 @@ export function VoiceAssistant() {
             {m.content}
           </div>
         ))}
-        {interim && listening && <div className="ml-auto w-fit max-w-[85%] rounded-lg border border-dashed px-3 py-1.5 text-muted-foreground">{interim}</div>}
         {busy && <Loader2 className="h-4 w-4 animate-spin text-primary" />}
         {voiceState.error && <p role="alert" className="text-xs text-destructive">{voiceState.error}</p>}
         <div ref={end} />
